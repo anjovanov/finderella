@@ -14,6 +14,7 @@
  * is missing, the pre-boot setup page (server/setup) runs first on the same
  * port: it writes that file and creates the tables, then the hub starts here.
  */
+import { existsSync } from 'node:fs';
 import http from 'node:http';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +23,27 @@ import { missingConfig } from './setup/core.js';
 const root = fileURLToPath(new URL('..', import.meta.url));
 // The bundle finds what ships beside it (the storage gateway) from here, whatever the working directory.
 process.env.FINDERELLA_ROOT ??= root;
+
+// Checked before anything else, the setup page included: without the built app there
+// is nothing to start, and setup must not write a configuration it can't hand over to.
+// A release download ships `build/`; a source checkout has to make it.
+if (!existsSync(join(root, 'build', 'handler.js'))) {
+	console.error(
+		[
+			'',
+			'  Finderella has not been built: build/handler.js is missing.',
+			'',
+			'  This folder looks like a source checkout. Either use a release download',
+			'  (finderella-hub-<version>.tar.gz), which is already built, or build it here:',
+			'',
+			'    npm ci',
+			'    DATABASE_URL=postgres://build@localhost/build BETTER_AUTH_SECRET=build-time-placeholder-never-used-at-runtime npm run build',
+			'    npm start',
+			''
+		].join('\n')
+	);
+	process.exit(1);
+}
 
 const envFile = process.env.FINDERELLA_ENV_FILE ?? join(root, '.env');
 try {

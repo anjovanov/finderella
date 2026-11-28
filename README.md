@@ -69,12 +69,16 @@ creates the tables and starts the hub. (To configure by hand instead: `cp .env.e
 
 ```sh
 git clone <this repo> && cd finderella
-npm ci
-cp .env.example .env   # set DATABASE_URL, ORIGIN, BETTER_AUTH_SECRET
-npm run db:migrate
+npm ci                 # with the development packages: the build needs them
+DATABASE_URL=postgres://build@localhost/build
+BETTER_AUTH_SECRET=build-time-placeholder-never-used-at-runtime
 npm run build
 npm start
 ```
+
+The two values on the build line are placeholders the build needs to be present; nothing
+connects with them and nothing is kept. `npm start` then opens the same setup page as the
+tarball. A source checkout that hasn't been built refuses to start and says so.
 
 Put a TLS reverse proxy in front (nginx/Caddy) and make sure WebSocket upgrades
 are forwarded on `/gateway/ws` and `/ws/together` (nginx: `proxy_set_header Upgrade $http_upgrade;
