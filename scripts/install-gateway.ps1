@@ -57,14 +57,33 @@ function Note([string]$Message) { Write-Host "    $Message" }
 # user's terminal. Failures are thrown and reported at the bottom of the file.
 function Fail([string]$Message) { throw $Message }
 
-# Stops the scheduled task and any gateway process started from this install.
+# Stops the scheduled task and every process started from this install, and waits for
+# them to be gone: the task's hidden PowerShell keeps gateway.log open and node keeps its
+# own files open, and Windows refuses to replace or delete a file that is still open.
 function Stop-Gateway {
 	$task = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
 	if ($task) { Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue }
-	$running = Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" -ErrorAction SilentlyContinue |
-		Where-Object { $_.CommandLine -and $_.CommandLine.Contains($Cli) }
+	$running = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+		Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine.Contains($Cli) })
 	foreach ($process in $running) {
 		Stop-Process -Id $process.ProcessId -Force -ErrorAction SilentlyContinue
+	}
+	foreach ($process in $running) {
+		Wait-Process -Id $process.ProcessId -Timeout 15 -ErrorAction SilentlyContinue
+	}
+}
+
+# Deleting right after the processes ended can still hit a handle Windows hasn't released
+# yet (or a virus scanner looking at the files): try for a few seconds before giving up.
+function Remove-InstallFolder {
+	for ($attempt = 1; $attempt -le 10; $attempt++) {
+		try {
+			Remove-Item -Recurse -Force $Prefix -ErrorAction Stop
+			return
+		} catch {
+			if ($attempt -eq 10) { throw }
+			Start-Sleep -Milliseconds 700
+		}
 	}
 }
 
@@ -96,7 +115,7 @@ function Install-Gateway {
 		if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
 			Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
 		}
-		if (Test-Path $PackageDir) { Remove-Item -Recurse -Force $Prefix }
+		if (Test-Path $PackageDir) { Remove-InstallFolder }
 		Remove-FromUserPath
 		Say 'Removed the storage gateway.'
 		Note "Its pairing ($ConfigFile) was kept; delete it too, and revoke the device on the hub, to remove it for good."
