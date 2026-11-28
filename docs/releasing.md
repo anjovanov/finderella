@@ -3,14 +3,15 @@
 Every release is one GitHub Release, tagged `vX.Y.Z`, that ships both products at the
 same version:
 
-| Asset                                                          | What                                                                                                                         |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `ghcr.io/anjovanov/finderella:X.Y.Z` (also `X.Y` and `latest`) | Hub Docker image, linux/amd64 + arm64. The storage gateway is in it too (compose's `local-gateway` service).                 |
-| `docker-compose.yml`                                           | Hub + PostgreSQL, plus the optional local gateway.                                                                           |
-| `finderella-hub-X.Y.Z.tar.gz`                                  | Hub for installs without Docker: the built app, migrations and the prebuilt gateway (`npm ci --omit=dev`, then `npm start`). |
-| `finderella-storage-gateway-X.Y.Z.tgz`                         | The storage gateway alone, for devices that hold media (`npm install -g <url>`).                                             |
-| `finderella-storage-gateway.tgz`                               | The same file under a fixed name, so `releases/latest/download/finderella-storage-gateway.tgz` always gets the newest.       |
-| `SHA256SUMS`                                                   | Checksums of the tarballs.                                                                                                   |
+| Asset                                                          | What                                                                                                                                                               |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ghcr.io/anjovanov/finderella:X.Y.Z` (also `X.Y` and `latest`) | Hub Docker image, linux/amd64 + arm64. The storage gateway is in it too (compose's `local-gateway` service).                                                       |
+| `docker-compose.yml`                                           | Hub + PostgreSQL, plus the optional local gateway.                                                                                                                 |
+| `finderella-hub-X.Y.Z.tar.gz`                                  | Hub for installs without Docker: the built app, migrations and the prebuilt gateway (`npm ci --omit=dev`, then `npm start`; the first start opens the setup page). |
+| `finderella-storage-gateway-X.Y.Z.tgz`                         | The storage gateway alone, for devices that hold media (`npm install -g <url>`).                                                                                   |
+| `finderella-storage-gateway.tgz`                               | The same file under a fixed name, so `releases/latest/download/finderella-storage-gateway.tgz` always gets the newest.                                             |
+| `install-gateway.sh`, `install-gateway.ps1`                    | The gateway installers (Linux/macOS, Windows): download the package above, verify it against `SHA256SUMS`, pair, run as a service.                                 |
+| `SHA256SUMS`                                                   | Checksums of the tarballs.                                                                                                                                         |
 
 The hub and gateway always carry the same version, so "hub 1.4 + gateway 1.4" is the
 combination to recommend. A newer hub still works with older gateways: protocol changes
@@ -38,7 +39,7 @@ Keep the commit subject `Release vX.Y.Z`: the release notes leave such commits o
 The tag starts `.github/workflows/release.yml`:
 
 1. **Version and checks**: tag = both versions, then `npm run check`, `npm run lint`, `npm test`.
-2. **Gateway platforms**: the full `gateway-platforms.yml` matrix (Linux/macOS/Windows, Fedora/Arch containers).
+2. **Gateway platforms**: the full `gateway-platforms.yml` matrix (Linux/macOS/Windows, Fedora/Arch containers), including an install/uninstall run of both installer scripts.
 3. **Hub tarball and gateway package**: `scripts/package-hub.sh`, `npm pack`, checksums.
 4. **Docker image**: built for amd64 and arm64 and pushed to GHCR.
 5. **GitHub release**: notes from `scripts/release-notes.sh`, all assets attached.

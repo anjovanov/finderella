@@ -33,6 +33,11 @@ export const siteSettings = pgTable('site_settings', {
 	headingFont: text('heading_font').notNull().default('figtree'),
 	/** UI language for guests and profiles that haven't picked one (a locale from $lib/data/locale). */
 	defaultLanguage: text('default_language').notNull().default('en'),
+	/**
+	 * When the first-run wizard (/setup) was finished or skipped; null = still to do.
+	 * Migration 0036 stamps hubs that already had an account.
+	 */
+	setupCompletedAt: timestamp('setup_completed_at', { withTimezone: true }),
 	updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 });
 

@@ -1,11 +1,15 @@
-import { randomInt } from 'node:crypto';
-import { count, desc, eq, gt, isNull, and, sql } from 'drizzle-orm';
+import { and, count, eq } from 'drizzle-orm';
 import { fail } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { gateway, gatewayPairingCode, library, mediaFile } from '$lib/server/db/schema';
 import { registry } from '$lib/server/gateways/registry';
 import { listDeviceEvents, recordDeviceEvent } from '$lib/server/gateways/events';
-import { forgetLibraryScans, requestScan, scanState } from '$lib/server/gateways/scan';
+import {
+	localGatewayStatus,
+	startLocalGateway,
+	stopLocalGateway
+} from '$lib/server/gateways/local';
+import { forgetLibraryScans, requestScan } from '$lib/server/gateways/scan';
 import { syncWatchedLibraries } from '$lib/server/gateways/watch';
 import { getSiteSettings } from '$lib/server/site-settings';
 import { markersJobStatus, startMarkersForLibrary, stopMarkersJob } from '$lib/server/markers/job';
@@ -15,76 +19,30 @@ import {
 	trickplayBulkStatus
 } from '$lib/server/trickplay/bulk';
 import { LibraryKind } from '@finderella/protocol';
-import { isAbsoluteLibraryPath, libraryNameFromPath } from '$lib/data/library-path';
+import { addLibraryErrorMessage } from '$lib/data/library-path';
+import { listDevices } from '$lib/server/gateways/devices';
+import { addLibrary } from '$lib/server/gateways/libraries';
+import { createPairingCode, pendingPairingCodes } from '$lib/server/gateways/pairing';
 import type { Actions, PageServerLoad } from './$types';
-
-const PAIRING_CODE_TTL_MS = 10 * 60 * 1000;
-// No confusable characters (0/O, 1/I/L).
-const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-
-function generateCode(): string {
-	return Array.from({ length: 8 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('');
-}
 
 export const load: PageServerLoad = async ({ url }) => {
 	const logPage = Math.max(1, Math.floor(Number(url.searchParams.get('page')) || 1));
-	const [gateways, fileCounts, pendingCodes, siteSettings, events] = await Promise.all([
-		db.query.gateway.findMany({
-			with: { libraries: true },
-			orderBy: [desc(gateway.createdAt)]
-		}),
-		db
-			.select({
-				libraryId: mediaFile.libraryId,
-				files: count(),
-				bytes: sql<number>`coalesce(sum(${mediaFile.size}), 0)::bigint`.mapWith(Number)
-			})
-			.from(mediaFile)
-			.where(eq(mediaFile.status, 'active'))
-			.groupBy(mediaFile.libraryId),
-		db.query.gatewayPairingCode.findMany({
-			where: and(
-				isNull(gatewayPairingCode.claimedByGatewayId),
-				gt(gatewayPairingCode.expiresAt, new Date())
-			)
-		}),
+	const [gateways, pendingCodes, siteSettings, events, localGateway] = await Promise.all([
+		listDevices(),
+		pendingPairingCodes(),
 		getSiteSettings(),
-		listDeviceEvents(logPage)
+		listDeviceEvents(logPage),
+		localGatewayStatus()
 	]);
-	const counts = new Map(fileCounts.map((row) => [row.libraryId, row]));
 	return {
-		gateways: gateways.map((a) => ({
-			id: a.id,
-			name: a.name,
-			online: registry.isOnline(a.id),
-			gatewayVersion: a.gatewayVersion,
-			trickplay: a.capabilities?.trickplay ?? false,
-			ffmpeg: a.capabilities?.ffmpeg ?? false,
-			hwEncoder: a.capabilities?.hwEncoder ?? null,
-			markers: a.capabilities?.markers ?? false,
-			lastSeenAt: a.lastSeenAt?.toISOString() ?? null,
-			createdAt: a.createdAt.toISOString(),
-			libraries: a.libraries.map((lib) => ({
-				id: lib.id,
-				name: lib.name,
-				rootPath: lib.rootPath,
-				kind: lib.kind,
-				lastScanAt: lib.lastScanAt?.toISOString() ?? null,
-				files: counts.get(lib.id)?.files ?? 0,
-				bytes: counts.get(lib.id)?.bytes ?? 0,
-				scanState: scanState(lib.id)
-			}))
-		})),
-		pendingCodes: pendingCodes.map((c) => ({
-			code: c.code,
-			gatewayName: c.gatewayName,
-			expiresAt: c.expiresAt.toISOString()
-		})),
+		gateways,
+		pendingCodes,
 		trickplayJob: trickplayBulkStatus(),
 		trickplayEnabled: siteSettings.trickplayEnabled,
 		hardwareAcceleration: siteSettings.hardwareAcceleration,
 		markersJob: markersJobStatus(),
 		markersEnabled: siteSettings.markersEnabled,
+		localGateway,
 		events
 	};
 };
@@ -93,49 +51,41 @@ export const actions: Actions = {
 	createCode: async (event) => {
 		const formData = await event.request.formData();
 		const gatewayName = formData.get('name')?.toString().trim() || 'New device';
-		const code = generateCode();
-		const expiresAt = new Date(Date.now() + PAIRING_CODE_TTL_MS);
-		await db.insert(gatewayPairingCode).values({
-			code,
-			gatewayName,
-			createdByUserId: event.locals.user!.id,
-			expiresAt
-		});
-		return { code, gatewayName, expiresAt: expiresAt.toISOString() };
+		return createPairingCode(event.locals.user!.id, gatewayName);
+	},
+
+	/** Run the bundled gateway on the hub's own machine (no code, no command). */
+	startLocal: async (event) => {
+		const formData = await event.request.formData();
+		const name = formData.get('name')?.toString().trim() || 'This server';
+		const result = await startLocalGateway({ actorUserId: event.locals.user!.id, name });
+		if (!result.ok) {
+			return fail(409, { message: 'The storage gateway isn’t included in this install' });
+		}
+		return { startedLocal: result.gatewayId };
 	},
 
 	addLibrary: async (event) => {
 		const formData = await event.request.formData();
 		const gatewayId = formData.get('gatewayId')?.toString() ?? '';
 		const rootPath = formData.get('rootPath')?.toString().trim() ?? '';
-		const kindRaw = formData.get('kind')?.toString() ?? '';
-		const name = formData.get('name')?.toString().trim() || libraryNameFromPath(rootPath);
-		const kind = LibraryKind.safeParse(kindRaw);
+		const kind = LibraryKind.safeParse(formData.get('kind')?.toString() ?? '');
 		if (!gatewayId || !rootPath || !kind.success) {
 			return fail(400, { message: 'Gateway, folder path, and kind are required' });
 		}
-		if (!isAbsoluteLibraryPath(rootPath)) {
-			return fail(400, {
-				message: 'Use the full folder path, e.g. /mnt/media/Movies or D:\\Movies'
+		const result = await addLibrary({
+			gatewayId,
+			rootPath,
+			kind: kind.data,
+			name: formData.get('name')?.toString(),
+			actorUserId: event.locals.user!.id
+		});
+		if (!result.ok) {
+			return fail(result.reason === 'duplicate' ? 409 : 400, {
+				message: addLibraryErrorMessage(result.reason)
 			});
 		}
-		const [lib] = await db
-			.insert(library)
-			.values({ gatewayId, rootPath, name, kind: kind.data })
-			.onConflictDoNothing({ target: [library.gatewayId, library.rootPath] })
-			.returning();
-		if (!lib) return fail(409, { message: 'That folder is already a library on this device' });
-		const actorUserId = event.locals.user!.id;
-		await recordDeviceEvent({
-			type: 'library.added',
-			actorUserId,
-			libraryId: lib.id,
-			detail: { rootPath: lib.rootPath, kind: lib.kind }
-		});
-		// Offline: the library is saved; it's scanned when the device reconnects.
-		requestScan(lib, 'library-added', { actorUserId });
-		await syncWatchedLibraries(lib.gatewayId);
-		return { added: lib.id };
+		return { added: result.libraryId };
 	},
 
 	rescan: async (event) => {
@@ -234,11 +184,14 @@ export const actions: Actions = {
 		const gatewayId = formData.get('gatewayId')?.toString() ?? '';
 		if (!gatewayId) return fail(400, { message: 'Missing gateway' });
 		const target = await db.query.gateway.findFirst({
-			columns: { name: true },
+			columns: { name: true, managed: true },
 			with: { libraries: { columns: { id: true } } },
 			where: eq(gateway.id, gatewayId)
 		});
 		if (!target) return fail(404, { message: 'Device not found' });
+		// The hub's own gateway is a child process: stop it (and its ffmpegs), or the
+		// supervisor would start it again with a token for a row that is gone.
+		if (target.managed) await stopLocalGateway();
 		// Close the live connection first so the gateway can't keep serving.
 		const connected = registry.get(gatewayId);
 		connected?.socket.close(4003, 'revoked');

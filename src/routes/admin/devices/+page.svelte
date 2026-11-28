@@ -204,7 +204,11 @@
 
 <ActivityLog events={data.events} />
 
-<PairingDialog bind:open={pairOpen} pendingCodes={data.pendingCodes} />
+<PairingDialog
+	bind:open={pairOpen}
+	pendingCodes={data.pendingCodes}
+	canRunLocally={data.localGateway.available && !data.localGateway.gatewayId}
+/>
 
 <!-- Rename -->
 <Dialog.Root bind:open={rename.open}>

@@ -36,15 +36,21 @@ cat <<NOTES
 **Hub** (includes the storage gateway, for media on the hub's own machine):
 
 - Docker: \`docker pull $image:$version\`. Use the attached \`docker-compose.yml\` for the hub with PostgreSQL.
-- Without Docker (Node.js 22+, PostgreSQL): download \`finderella-hub-$version.tar.gz\`, unpack it, then run \`npm ci --omit=dev\`, \`cp .env.example .env\` (fill it in), \`npm run db:migrate:deploy\` and \`npm start\`.
+- Without Docker (Node.js 22+, PostgreSQL): download \`finderella-hub-$version.tar.gz\`, unpack it, run \`npm ci --omit=dev\` and \`npm start\`, then open the address it prints: a setup page checks the database and writes the configuration.
 
-**Storage gateway** (each device that holds media, Node.js 22+):
+**Storage gateway** (each device that holds media, Node.js 22+). The hub's **Admin → Devices → Pair a device** shows these lines with your hub's address and a pairing code filled in:
 
 \`\`\`sh
-npm install -g https://github.com/$repo/releases/download/$tag/finderella-storage-gateway-$version.tgz
+# Linux, macOS
+curl -fsSL https://github.com/$repo/releases/download/$tag/install-gateway.sh | sh -s -- --version $version --hub https://your-hub --code <code>
 \`\`\`
 
-See [docs/gateway-install.md](https://github.com/$repo/blob/$tag/docs/gateway-install.md) for pairing and running it as a service.
+\`\`\`powershell
+# Windows (PowerShell)
+& ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://github.com/$repo/releases/download/$tag/install-gateway.ps1'))) -Version $version -Hub https://your-hub -Code <code>
+\`\`\`
+
+See [docs/gateway-install.md](https://github.com/$repo/blob/$tag/docs/gateway-install.md) for what the installer does, Docker, and installing by hand.
 
 NOTES
 if [ -z "$prev" ]; then

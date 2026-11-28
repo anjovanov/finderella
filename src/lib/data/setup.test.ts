@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import {
+	nextSetupStep,
+	parseMediaChoice,
+	resolveSetupStep,
+	setupGate,
+	setupQuery,
+	setupSteps,
+	type SetupGateInput
+} from './setup';
+
+function gate(input: Partial<SetupGateInput>) {
+	return setupGate({
+		pathname: '/',
+		method: 'GET',
+		pending: true,
+		hasUsers: false,
+		signedIn: false,
+		isAdmin: false,
+		...input
+	});
+}
+
+describe('setupGate', () => {
+	it('leaves a finished hub alone and closes /setup', () => {
+		expect(gate({ pending: false, hasUsers: true })).toEqual({ kind: 'pass' });
+		expect(gate({ pending: false, hasUsers: true, pathname: '/setup' })).toEqual({
+			kind: 'redirect',
+			to: '/'
+		});
+	});
+
+	it('sends every page of a hub without accounts to /setup, which is public', () => {
+		expect(gate({})).toEqual({ kind: 'redirect', to: '/setup' });
+		expect(gate({ pathname: '/login' })).toEqual({ kind: 'redirect', to: '/setup' });
+		expect(gate({ pathname: '/setup' })).toEqual({ kind: 'public' });
+		expect(gate({ pathname: '/setup', method: 'POST' })).toEqual({ kind: 'public' });
+	});
+
+	it('never redirects API routes or form posts elsewhere', () => {
+		expect(gate({ pathname: '/api/auth/sign-up/email', method: 'POST' })).toEqual({ kind: 'pass' });
+		expect(gate({ pathname: '/api/gateway/pair', method: 'POST' })).toEqual({ kind: 'pass' });
+		expect(gate({ pathname: '/api/search' })).toEqual({ kind: 'pass' });
+		expect(gate({ pathname: '/register', method: 'POST' })).toEqual({ kind: 'pass' });
+	});
+
+	it('keeps /setup for admins once an account exists', () => {
+		const withUsers = { hasUsers: true, pathname: '/setup' };
+		expect(gate(withUsers)).toEqual({ kind: 'redirect', to: '/login' });
+		expect(gate({ ...withUsers, signedIn: true })).toEqual({ kind: 'redirect', to: '/' });
+		expect(gate({ ...withUsers, signedIn: true, method: 'POST' })).toEqual({
+			kind: 'redirect',
+			to: '/'
+		});
+		expect(gate({ ...withUsers, signedIn: true, isAdmin: true })).toEqual({ kind: 'pass' });
+	});
+
+	it('brings an admin back to an unfinished wizard, but not other viewers', () => {
+		const admin = { hasUsers: true, signedIn: true, isAdmin: true };
+		expect(gate(admin)).toEqual({ kind: 'redirect', to: '/setup' });
+		expect(gate({ ...admin, pathname: '/admin/devices' })).toEqual({
+			kind: 'redirect',
+			to: '/setup'
+		});
+		expect(gate({ ...admin, pathname: '/logout' })).toEqual({ kind: 'pass' });
+		expect(gate({ ...admin, pathname: '/profiles' })).toEqual({ kind: 'pass' });
+		expect(gate({ ...admin, method: 'POST', pathname: '/admin/devices' })).toEqual({
+			kind: 'pass'
+		});
+		expect(gate({ hasUsers: true, signedIn: true })).toEqual({ kind: 'pass' });
+		expect(gate({ hasUsers: true })).toEqual({ kind: 'pass' });
+	});
+});
+
+describe('setup steps', () => {
+	it('follows the media choice', () => {
+		expect(setupSteps('local')).not.toContain('remote');
+		expect(setupSteps('remote')).not.toContain('local');
+		expect(setupSteps('both')).toEqual(setupSteps(null));
+		expect(nextSetupStep('media', 'local')).toBe('local');
+		expect(nextSetupStep('media', 'remote')).toBe('remote');
+		expect(nextSetupStep('local', 'both')).toBe('remote');
+		expect(nextSetupStep('local', 'local')).toBe('libraries');
+		expect(nextSetupStep('done', 'both')).toBe('done');
+	});
+
+	it('shows only the checks and the account form before the first account', () => {
+		expect(resolveSetupStep({ requested: null, hasUsers: false, media: null })).toBe('checks');
+		expect(resolveSetupStep({ requested: 'account', hasUsers: false, media: null })).toBe(
+			'account'
+		);
+		expect(resolveSetupStep({ requested: 'libraries', hasUsers: false, media: null })).toBe(
+			'checks'
+		);
+	});
+
+	it('moves past the account steps once an account exists', () => {
+		expect(resolveSetupStep({ requested: null, hasUsers: true, media: null })).toBe('basics');
+		expect(resolveSetupStep({ requested: 'account', hasUsers: true, media: null })).toBe('basics');
+		expect(resolveSetupStep({ requested: 'nonsense', hasUsers: true, media: null })).toBe('basics');
+		expect(resolveSetupStep({ requested: 'done', hasUsers: true, media: null })).toBe('done');
+	});
+
+	it('needs a matching media choice for the device steps', () => {
+		expect(resolveSetupStep({ requested: 'local', hasUsers: true, media: null })).toBe('media');
+		expect(resolveSetupStep({ requested: 'local', hasUsers: true, media: 'remote' })).toBe(
+			'libraries'
+		);
+		expect(resolveSetupStep({ requested: 'remote', hasUsers: true, media: 'both' })).toBe('remote');
+	});
+
+	it('parses the media choice and builds the query', () => {
+		expect(parseMediaChoice('both')).toBe('both');
+		expect(parseMediaChoice('everything')).toBeNull();
+		expect(parseMediaChoice(null)).toBeNull();
+		expect(setupQuery('local', 'both')).toBe('?step=local&media=both');
+		expect(setupQuery('basics', null)).toBe('?step=basics');
+	});
+});

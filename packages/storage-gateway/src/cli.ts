@@ -474,6 +474,14 @@ program
 		const signals: NodeJS.Signals[] = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 		if (process.platform === 'win32') signals.push('SIGBREAK');
 		for (const signal of signals) process.on(signal, () => shutdown(signal));
+
+		// Run by the hub as its own gateway: the hub holds our stdin open, so its end
+		// means the hub asked us to stop or is gone (a crash too, and on Windows,
+		// where no signal would reach us).
+		if (process.env.FINDERELLA_MANAGED === '1') {
+			process.stdin.once('end', () => shutdown('SIGTERM'));
+			process.stdin.resume();
+		}
 	});
 
 program.parse();

@@ -1,6 +1,8 @@
 # Runs the storage gateway's tests on every OS/CPU it supports, plus a smoke test that drives
 # every ffmpeg command the gateway builds through the real binaries (src/platform.smoke.test.ts):
 # once with the ffmpeg the gateway would pick on that runner, once forced to the bundled builds.
+# It also runs the gateway install scripts (scripts/install-gateway.sh / .ps1) against a
+# locally packed gateway: install, run, uninstall.
 # release.yml also runs it (workflow_call) before publishing a release.
 name: Storage gateway platforms
 
@@ -8,9 +10,17 @@ on:
   workflow_call:
   push:
     branches: [main]
-    paths: ['packages/**', 'package-lock.json', '.github/workflows/gateway-platforms.yml']
+    paths:
+      - 'packages/**'
+      - 'package-lock.json'
+      - 'scripts/install-gateway.*'
+      - '.github/workflows/gateway-platforms.yml'
   pull_request:
-    paths: ['packages/**', 'package-lock.json', '.github/workflows/gateway-platforms.yml']
+    paths:
+      - 'packages/**'
+      - 'package-lock.json'
+      - 'scripts/install-gateway.*'
+      - '.github/workflows/gateway-platforms.yml'
 
 permissions:
   contents: read
@@ -49,6 +59,58 @@ jobs:
         run: npm run build --workspace @finderella/storage-gateway
       - name: CLI starts
         run: node packages/storage-gateway/dist/cli.js --version
+      # The install scripts, against a release folder made here instead of GitHub's.
+      - name: Pack the gateway like a release
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          cp LICENSE THIRD-PARTY-NOTICES.md packages/storage-gateway/
+          npm pack --workspace @finderella/storage-gateway --pack-destination "$RUNNER_TEMP/release"
+          cd "$RUNNER_TEMP/release"
+          cp finderella-storage-gateway-*.tgz finderella-storage-gateway.tgz
+          if command -v sha256sum >/dev/null; then sha256sum *.tgz > SHA256SUMS; else shasum -a 256 *.tgz > SHA256SUMS; fi
+      - name: Lint the install script
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        run: shellcheck scripts/install-gateway.sh
+      - name: Install script (Linux, macOS)
+        if: runner.os != 'Windows'
+        env:
+          FINDERELLA_RELEASE_BASE: ${{ runner.temp }}/release
+          FINDERELLA_GATEWAY_HOME: ${{ runner.temp }}/gateway-home
+          FINDERELLA_BIN_DIR: ${{ runner.temp }}/gateway-bin
+        run: |
+          sh scripts/install-gateway.sh --no-service
+          "$FINDERELLA_BIN_DIR/finderella-storage-gateway" --version
+          # Piped, the way the documented one-liner runs it (an update over the install).
+          sh -s -- --no-service < scripts/install-gateway.sh
+          sh scripts/install-gateway.sh --uninstall
+          test ! -e "$FINDERELLA_GATEWAY_HOME"
+          test ! -e "$FINDERELLA_BIN_DIR/finderella-storage-gateway"
+      # Windows PowerShell 5.1 (`powershell`), what a stock Windows has; not PowerShell 7.
+      - name: Install script (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        env:
+          FINDERELLA_RELEASE_BASE: ${{ runner.temp }}\release
+          FINDERELLA_GATEWAY_HOME: ${{ runner.temp }}\gateway-home
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $task = 'Finderella Storage Gateway'
+          ./scripts/install-gateway.ps1 -NoService
+          if ($LASTEXITCODE) { exit 1 }
+          & "$env:FINDERELLA_GATEWAY_HOME\finderella-storage-gateway.cmd" --version
+          if ($LASTEXITCODE) { exit 1 }
+          # A stand-in pairing, so the second run (an update) also sets up the scheduled task.
+          $config = "$env:USERPROFILE\.config\finderella-storage-gateway"
+          New-Item -ItemType Directory -Force -Path $config | Out-Null
+          '{"hubUrl":"http://127.0.0.1:9","token":"ci"}' | Set-Content "$config\config.json"
+          ./scripts/install-gateway.ps1
+          if ($LASTEXITCODE) { exit 1 }
+          if (-not (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue)) { throw 'the scheduled task was not created' }
+          ./scripts/install-gateway.ps1 -Uninstall
+          if ($LASTEXITCODE) { exit 1 }
+          if (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue) { throw 'the scheduled task was not removed' }
+          if (Test-Path $env:FINDERELLA_GATEWAY_HOME) { throw 'the install folder was not removed' }
 
   # GitHub has no Fedora or Arch runners, so these run in the distros' official containers on
   # the Ubuntu runner (same kernel, real userland and real distro ffmpeg packages). They prove the

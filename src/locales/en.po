@@ -41,6 +41,7 @@ msgstr "Just added"
 
 #: src/lib/components/devices/library-row.svelte
 #: src/lib/components/media/library-toolbar.svelte
+#: src/lib/components/setup/library-form.svelte
 #: src/lib/components/site-header.svelte
 #: src/lib/components/stats/bucket-chart.svelte
 #: src/lib/data/device-events.ts
@@ -61,6 +62,7 @@ msgstr "Movies"
 #: src/lib/components/media/library-toolbar.svelte
 #: src/lib/components/media/poster-card.svelte
 #: src/lib/components/search-box.svelte
+#: src/lib/components/setup/library-form.svelte
 #: src/lib/components/site-header.svelte
 #: src/lib/data/device-events.ts
 #: src/routes/+page.server.ts
@@ -86,6 +88,8 @@ msgid "Thriller"
 msgstr "Thriller"
 
 #: src/routes/admin/+layout.server.ts
+#: src/routes/setup/+page.server.ts
+#: src/routes/setup/+page.server.ts
 msgid "This area is for administrators only."
 msgstr "This area is for administrators only."
 
@@ -94,6 +98,7 @@ msgstr "This area is for administrators only."
 #: src/routes/register/+page.server.ts
 #: src/routes/settings/account/+page.server.ts
 #: src/routes/settings/devices/+page.server.ts
+#: src/routes/setup/+page.server.ts
 msgid "Unexpected error"
 msgstr "Unexpected error"
 
@@ -108,15 +113,19 @@ msgid "That profile no longer exists."
 msgstr "That profile no longer exists."
 
 #: src/routes/register/+page.server.ts
+#: src/routes/setup/+page.server.ts
 msgid "Email is required"
 msgstr "Email is required"
 
 #. 0: MIN_PASSWORD_LENGTH
+#. 0: MIN_PASSWORD_LENGTH
 #: src/routes/register/+page.server.ts
+#: src/routes/setup/+page.server.ts
 msgid "Password must be at least {0} characters"
 msgstr "Password must be at least {0} characters"
 
 #: src/routes/admin/devices/+page.server.ts
+#: src/routes/setup/+page.server.ts
 msgid "New device"
 msgstr "New device"
 
@@ -124,11 +133,11 @@ msgstr "New device"
 msgid "Gateway, folder path, and kind are required"
 msgstr "Gateway, folder path, and kind are required"
 
-#: src/routes/admin/devices/+page.server.ts
+#: src/lib/data/library-path.ts
 msgid "Use the full folder path, e.g. /mnt/media/Movies or D:\\Movies"
 msgstr "Use the full folder path, e.g. /mnt/media/Movies or D:\\Movies"
 
-#: src/routes/admin/devices/+page.server.ts
+#: src/lib/data/library-path.ts
 msgid "That folder is already a library on this device"
 msgstr "That folder is already a library on this device"
 
@@ -180,6 +189,7 @@ msgstr "Update the gateway on this device to detect intros & credits"
 msgid "Name is required"
 msgstr "Name is required"
 
+#: src/lib/data/library-path.ts
 #: src/routes/admin/devices/+page.server.ts
 #: src/routes/admin/devices/+page.server.ts
 msgid "Device not found"
@@ -521,12 +531,14 @@ msgid "Sign in to keep watching."
 msgstr "Sign in to keep watching."
 
 #: src/lib/components/login-form.svelte
+#: src/lib/components/setup/step-account.svelte
 #: src/lib/components/signup-form.svelte
 #: src/routes/admin/users/+page.svelte
 msgid "Email"
 msgstr "Email"
 
 #: src/lib/components/login-form.svelte
+#: src/lib/components/setup/step-account.svelte
 #: src/lib/components/signup-form.svelte
 #: src/routes/admin/subtitles/+page.svelte
 #: src/routes/admin/users/+page.svelte
@@ -559,6 +571,7 @@ msgid "Copied"
 msgstr "Copied"
 
 #: src/lib/components/save-status.svelte
+#: src/lib/components/setup/step-basics.svelte
 #: src/routes/admin/users/+page.svelte
 #: src/routes/profiles/+page.svelte
 msgid "Saving…"
@@ -630,14 +643,17 @@ msgstr "This is the first account on this server, so it becomes the administrato
 msgid "Enter your details below to start watching."
 msgstr "Enter your details below to start watching."
 
+#: src/lib/components/setup/step-account.svelte
 #: src/lib/components/signup-form.svelte
 msgid "Must be at least 8 characters long."
 msgstr "Must be at least 8 characters long."
 
+#: src/lib/components/setup/step-account.svelte
 #: src/lib/components/signup-form.svelte
 msgid "Creating account…"
 msgstr "Creating account…"
 
+#: src/lib/components/setup/step-account.svelte
 #: src/lib/components/signup-form.svelte
 #: src/routes/admin/users/+page.svelte
 #: src/routes/register/+page.svelte
@@ -873,6 +889,7 @@ msgid "Pair a device"
 msgstr "Pair a device"
 
 #: src/lib/components/devices/device-card.svelte
+#: src/lib/components/setup/device-status.svelte
 #: src/routes/admin/+page.svelte
 #: src/routes/admin/statistics/libraries/+page.svelte
 msgid "Online"
@@ -974,6 +991,7 @@ msgstr "The account's main profile. It can be renamed but not deleted."
 msgid "Change how this profile looks in the profile picker."
 msgstr "Change how this profile looks in the profile picker."
 
+#: src/lib/components/setup/step-local.svelte
 #: src/routes/admin/branding/+page.svelte
 #: src/routes/admin/devices/+page.svelte
 #: src/routes/admin/devices/+page.svelte
@@ -1006,6 +1024,7 @@ msgstr "Delete profile"
 msgid "Save"
 msgstr "Save"
 
+#: src/lib/components/setup/library-form.svelte
 #: src/routes/admin/devices/+page.svelte
 #: src/routes/profiles/+page.svelte
 msgid "Adding…"
@@ -1227,12 +1246,12 @@ msgid "<0/> Add library"
 msgstr "<0/> Add library"
 
 #. 0: Math.ceil(s / 60)
-#: src/lib/components/devices/pairing-dialog.svelte
+#: src/lib/components/devices/pairing-code-panel.svelte
 msgid "{0} min"
 msgstr "{0} min"
 
 #. 0: s
-#: src/lib/components/devices/pairing-dialog.svelte
+#: src/lib/components/devices/pairing-code-panel.svelte
 msgid "{0} s"
 msgstr "{0} s"
 
@@ -1241,10 +1260,12 @@ msgid "Any computer or NAS that holds your media can serve it. Name it, then run
 msgstr "Any computer or NAS that holds your media can serve it. Name it, then run the one-time code on that device."
 
 #: src/lib/components/devices/pairing-dialog.svelte
+#: src/lib/components/setup/step-remote.svelte
 msgid "Living-room NAS"
 msgstr "Living-room NAS"
 
 #: src/lib/components/devices/pairing-dialog.svelte
+#: src/lib/components/setup/step-remote.svelte
 msgid "Device name"
 msgstr "Device name"
 
@@ -1253,65 +1274,56 @@ msgid "Shown in this list. You can rename it later."
 msgstr "Shown in this list. You can rename it later."
 
 #: src/lib/components/devices/pairing-dialog.svelte
+#: src/lib/components/setup/step-remote.svelte
 msgid "Generating…"
 msgstr "Generating…"
 
 #: src/lib/components/devices/pairing-dialog.svelte
+#: src/lib/components/setup/step-remote.svelte
 msgid "Generate code"
 msgstr "Generate code"
-
-#: src/lib/components/devices/pairing-dialog.svelte
-msgid "Paired. Start the gateway on the device to bring it online."
-msgstr "Paired. Start the gateway on the device to bring it online."
 
 #: src/lib/components/devices/pairing-dialog.svelte
 msgid "Run this on the device. The code works once."
 msgstr "Run this on the device. The code works once."
 
-#. 0: issued.name
+#. 0: flow.issued.name
 #: src/lib/components/devices/pairing-dialog.svelte
 msgid "Pair “{0}”"
 msgstr "Pair “{0}”"
 
 #. 0: issued.code.split('').join(' ')
-#: src/lib/components/devices/pairing-dialog.svelte
+#: src/lib/components/devices/pairing-code-panel.svelte
 msgid "Pairing code {0}"
 msgstr "Pairing code {0}"
 
-#: src/lib/components/devices/pairing-dialog.svelte
+#: src/lib/components/devices/pairing-code-panel.svelte
 msgid "Copy code"
 msgstr "Copy code"
 
-#: src/lib/components/devices/pairing-dialog.svelte
+#: src/lib/components/devices/pairing-code-panel.svelte
 msgid "<0/> Code used"
 msgstr "<0/> Code used"
 
-#: src/lib/components/devices/pairing-dialog.svelte
+#: src/lib/components/devices/pairing-code-panel.svelte
 msgid "This code has expired."
 msgstr "This code has expired."
 
 #. 0: remainingLabel
-#: src/lib/components/devices/pairing-dialog.svelte
+#: src/lib/components/devices/pairing-code-panel.svelte
 msgid "Expires in {0}"
 msgstr "Expires in {0}"
 
-#: src/lib/components/devices/pairing-dialog.svelte
+#: src/lib/components/devices/gateway-commands.svelte
 msgid "Copy pair command"
 msgstr "Copy pair command"
 
-#: src/lib/components/devices/pairing-dialog.svelte
+#: src/lib/components/devices/gateway-commands.svelte
 msgid "1. Pair"
 msgstr "1. Pair"
 
 #: src/lib/components/devices/pairing-dialog.svelte
-msgid "Copy connect command"
-msgstr "Copy connect command"
-
-#: src/lib/components/devices/pairing-dialog.svelte
-msgid "2. Connect, and leave it running"
-msgstr "2. Connect, and leave it running"
-
-#: src/lib/components/devices/pairing-dialog.svelte
+#: src/lib/components/setup/step-remote.svelte
 msgid "New code"
 msgstr "New code"
 
@@ -1341,6 +1353,7 @@ msgid "Scanned {0}"
 msgstr "Scanned {0}"
 
 #: src/lib/components/devices/library-row.svelte
+#: src/lib/components/setup/step-libraries.svelte
 msgid "Not scanned yet"
 msgstr "Not scanned yet"
 
@@ -1614,6 +1627,7 @@ msgid "Close"
 msgstr "Close"
 
 #: src/lib/components/media/find-subtitles-panel.svelte
+#: src/lib/components/setup/step-basics.svelte
 #: src/routes/admin/settings/+page.svelte
 #: src/routes/admin/subtitles/+page.svelte
 #: src/routes/settings/preferences/+page.svelte
@@ -2439,6 +2453,7 @@ msgstr "History"
 msgid "Graphs"
 msgstr "Graphs"
 
+#: src/lib/components/setup/setup-progress.svelte
 #: src/routes/admin/statistics/+layout.svelte
 #: src/routes/admin/statistics/libraries/+page.svelte
 msgid "Libraries"
@@ -3096,6 +3111,7 @@ msgstr "Using <0>TMDB_API_KEY</0> from the hub's <1>.env</1>; a key saved here o
 msgid "Either key from <0>themoviedb.org/settings/api</0> works. It's checked with TMDB before it's saved."
 msgstr "Either key from <0>themoviedb.org/settings/api</0> works. It's checked with TMDB before it's saved."
 
+#: src/lib/components/setup/step-basics.svelte
 #: src/routes/admin/settings/+page.svelte
 msgid "TMDB API key"
 msgstr "TMDB API key"
@@ -3415,6 +3431,7 @@ msgstr "{0} and {1}"
 msgid "Account · Settings"
 msgstr "Account · Settings"
 
+#: src/lib/components/setup/setup-progress.svelte
 #: src/routes/settings/account/+page.svelte
 msgid "Administrator"
 msgstr "Administrator"
@@ -3884,6 +3901,8 @@ msgstr[0] "# library"
 msgstr[1] "# libraries"
 
 #: src/lib/components/devices/library-row.svelte
+#: src/lib/components/setup/step-libraries.svelte
+#: src/lib/components/setup/step-libraries.svelte
 #: src/routes/admin/+page.svelte
 #: src/routes/admin/devices/+page.svelte
 msgid "# file"
@@ -4930,3 +4949,419 @@ msgstr "That password is wrong."
 #: src/lib/auth-messages.ts
 msgid "Your changes weren’t saved. Try again."
 msgstr "Your changes weren’t saved. Try again."
+
+#: src/lib/components/devices/pairing-dialog.svelte
+msgid "Is the media on this server itself? Then no code is needed: the server can run the gateway for you."
+msgstr "Is the media on this server itself? Then no code is needed: the server can run the gateway for you."
+
+#: src/lib/components/devices/pairing-dialog.svelte
+#: src/lib/components/setup/step-local.svelte
+#: src/lib/components/setup/step-local.svelte
+msgid "Starting…"
+msgstr "Starting…"
+
+#: src/lib/components/devices/pairing-dialog.svelte
+msgid "Run it on this server"
+msgstr "Run it on this server"
+
+#: src/lib/components/devices/pairing-dialog.svelte
+msgid "Paired. It shows as online once its gateway has started."
+msgstr "Paired. It shows as online once its gateway has started."
+
+#: src/lib/components/devices/gateway-commands.svelte
+msgid "Linux / macOS"
+msgstr "Linux / macOS"
+
+#: src/lib/components/devices/gateway-commands.svelte
+msgid "Windows"
+msgstr "Windows"
+
+#: src/lib/components/devices/gateway-commands.svelte
+msgid "Docker"
+msgstr "Docker"
+
+#: src/lib/components/devices/gateway-commands.svelte
+#: src/lib/components/devices/gateway-commands.svelte
+msgid "Copy command"
+msgstr "Copy command"
+
+#: src/lib/components/devices/gateway-commands.svelte
+msgid "Run this in a terminal on the device. It installs the gateway, pairs it and keeps it running."
+msgstr "Run this in a terminal on the device. It installs the gateway, pairs it and keeps it running."
+
+#: src/lib/components/devices/gateway-commands.svelte
+msgid "Run this in PowerShell on the device. It installs the gateway, pairs it and starts it every time you log on."
+msgstr "Run this in PowerShell on the device. It installs the gateway, pairs it and starts it every time you log on."
+
+#: src/lib/components/devices/gateway-commands.svelte
+msgid "Copy run command"
+msgstr "Copy run command"
+
+#: src/lib/components/devices/gateway-commands.svelte
+msgid "2. Start it, with your media folder in place of <0/>"
+msgstr "2. Start it, with your media folder in place of <0/>"
+
+#: src/lib/components/devices/gateway-commands.svelte
+msgid "Library folders are then paths inside the container, such as <0/>."
+msgstr "Library folders are then paths inside the container, such as <0/>."
+
+#: src/lib/components/devices/gateway-commands.svelte
+msgid "Linux, macOS and Windows devices need Node.js 22 or newer installed first."
+msgstr "Linux, macOS and Windows devices need Node.js 22 or newer installed first."
+
+#: src/lib/components/devices/device-card.svelte
+msgid "This server starts and stops this gateway itself"
+msgstr "This server starts and stops this gateway itself"
+
+#: src/lib/components/devices/device-card.svelte
+msgid "Runs on this server"
+msgstr "Runs on this server"
+
+#: src/routes/setup/+page.svelte
+msgid "Setup"
+msgstr "Setup"
+
+#: src/routes/setup/+page.svelte
+msgid "Skip setup and finish later under Admin"
+msgstr "Skip setup and finish later under Admin"
+
+#: src/lib/components/setup/setup-progress.svelte
+msgid "Connection"
+msgstr "Connection"
+
+#: src/lib/components/setup/setup-progress.svelte
+msgid "Basics"
+msgstr "Basics"
+
+#: src/lib/components/setup/setup-progress.svelte
+msgid "Your media"
+msgstr "Your media"
+
+#: src/lib/components/setup/setup-progress.svelte
+#: src/lib/components/setup/step-local.svelte
+#: src/routes/admin/devices/+page.server.ts
+#: src/routes/setup/+page.server.ts
+msgid "This server"
+msgstr "This server"
+
+#: src/lib/components/setup/setup-progress.svelte
+msgid "Other devices"
+msgstr "Other devices"
+
+#: src/lib/components/setup/setup-progress.svelte
+msgid "Finish"
+msgstr "Finish"
+
+#: src/lib/components/setup/setup-progress.svelte
+msgid "Setup progress"
+msgstr "Setup progress"
+
+#: src/lib/components/setup/step-done.svelte
+msgid "Your devices are connected. Add their folders under Admin → Devices when you are ready."
+msgstr "Your devices are connected. Add their folders under Admin → Devices when you are ready."
+
+#: src/lib/components/setup/step-done.svelte
+msgid "The server is ready. Pair a device under Admin → Devices to start building the catalog."
+msgstr "The server is ready. Pair a device under Admin → Devices to start building the catalog."
+
+#: src/lib/components/setup/step-done.svelte
+msgid "You're set"
+msgstr "You're set"
+
+#: src/lib/components/setup/step-done.svelte
+msgid "Devices, users, subtitles, branding and everything you chose here are under Admin, in the menu at the top right."
+msgstr "Devices, users, subtitles, branding and everything you chose here are under Admin, in the menu at the top right."
+
+#. 0: branding().appName
+#: src/lib/components/setup/step-done.svelte
+msgid "Open {0}"
+msgstr "Open {0}"
+
+#: src/lib/components/setup/step-account.svelte
+msgid "Create the administrator account"
+msgstr "Create the administrator account"
+
+#: src/lib/components/setup/step-account.svelte
+msgid "This first account runs the server: devices, users and settings. Everyone else gets an account from you, or signs up if you allow it."
+msgstr "This first account runs the server: devices, users and settings. Everyone else gets an account from you, or signs up if you allow it."
+
+#: src/lib/components/setup/step-libraries.svelte
+msgid "Add your folders"
+msgstr "Add your folders"
+
+#: src/lib/components/setup/step-libraries.svelte
+msgid "Point each device at the folders that hold movies or series. A folder is scanned as soon as it is added, and its titles join the catalog."
+msgstr "Point each device at the folders that hold movies or series. A folder is scanned as soon as it is added, and its titles join the catalog."
+
+#: src/lib/components/setup/step-libraries.svelte
+msgid "Offline: folders are scanned when it connects"
+msgstr "Offline: folders are scanned when it connects"
+
+#. 0: plural(library.files, ['# file', '# files'])
+#: src/lib/components/setup/step-libraries.svelte
+msgid "<0/> Scanning · {0}"
+msgstr "<0/> Scanning · {0}"
+
+#: src/lib/components/setup/step-libraries.svelte
+msgid "Waiting to scan"
+msgstr "Waiting to scan"
+
+#: src/lib/components/setup/step-libraries.svelte
+msgid "This server runs in a container: use the folder's path inside it, such as <0/>."
+msgstr "This server runs in a container: use the folder's path inside it, such as <0/>."
+
+#: src/lib/components/setup/step-libraries.svelte
+msgid "The full path as that device sees it, such as <0/> or <1/>."
+msgstr "The full path as that device sees it, such as <0/> or <1/>."
+
+#: src/lib/components/setup/step-libraries.svelte
+msgid "No device is connected yet, so there is nowhere to add folders. Finish now and pair one later under Admin → Devices, or go back a step."
+msgstr "No device is connected yet, so there is nowhere to add folders. Finish now and pair one later under Admin → Devices, or go back a step."
+
+#: src/lib/components/setup/step-basics.svelte
+#: src/lib/components/setup/step-checks.svelte
+#: src/lib/components/setup/step-libraries.svelte
+#: src/lib/components/setup/step-local.svelte
+#: src/lib/components/setup/step-remote.svelte
+#: src/lib/components/setup/step-remote.svelte
+msgid "Continue"
+msgstr "Continue"
+
+#: src/lib/components/setup/step-libraries.svelte
+#: src/lib/components/setup/step-local.svelte
+#: src/lib/components/setup/step-remote.svelte
+msgid "Skip"
+msgstr "Skip"
+
+#. 0: branding().appName
+#: src/lib/components/setup/step-checks.svelte
+msgid "Welcome to {0}"
+msgstr "Welcome to {0}"
+
+#: src/lib/components/setup/step-checks.svelte
+msgid "A few minutes of setup: an administrator account, where your media lives, and the first folders to scan. First, a look at how this browser reaches the server."
+msgstr "A few minutes of setup: an administrator account, where your media lives, and the first folders to scan. First, a look at how this browser reaches the server."
+
+#: src/lib/components/setup/step-checks.svelte
+msgid "Site address"
+msgstr "Site address"
+
+#: src/lib/components/setup/step-checks.svelte
+#: src/lib/components/setup/step-checks.svelte
+msgid "Checking…"
+msgstr "Checking…"
+
+#: src/lib/components/setup/step-checks.svelte
+msgid "This server is set up for the address you are using."
+msgstr "This server is set up for the address you are using."
+
+#: src/lib/components/setup/step-checks.svelte
+msgid "This server is set up for <0/>, but you opened it at <1/>. Signing in and saving only work at the address it is set up for."
+msgstr "This server is set up for <0/>, but you opened it at <1/>. Signing in and saving only work at the address it is set up for."
+
+#: src/lib/components/setup/step-checks.svelte
+msgid "If <0/> is the right one, set <1/> to it in the server's configuration and restart the server."
+msgstr "If <0/> is the right one, set <1/> to it in the server's configuration and restart the server."
+
+#: src/lib/components/setup/step-checks.svelte
+msgid "Live connections"
+msgstr "Live connections"
+
+#: src/lib/components/setup/step-checks.svelte
+msgid "Devices and watch parties can connect to this server."
+msgstr "Devices and watch parties can connect to this server."
+
+#: src/lib/components/setup/step-checks.svelte
+msgid "Check again"
+msgstr "Check again"
+
+#: src/lib/components/setup/step-checks.svelte
+msgid "WebSocket connections don't get through. Devices on other machines can't come online until the reverse proxy in front of this server forwards upgrade requests for <0/> and <1/>."
+msgstr "WebSocket connections don't get through. Devices on other machines can't come online until the reverse proxy in front of this server forwards upgrade requests for <0/> and <1/>."
+
+#: src/lib/components/setup/step-checks.svelte
+msgid "Not encrypted"
+msgstr "Not encrypted"
+
+#: src/lib/components/setup/step-checks.svelte
+msgid "This address uses plain HTTP, so passwords travel unprotected. That is fine on a home network; put a TLS reverse proxy in front before opening it to the internet."
+msgstr "This address uses plain HTTP, so passwords travel unprotected. That is fine on a home network; put a TLS reverse proxy in front before opening it to the internet."
+
+#: src/lib/components/setup/step-checks.svelte
+msgid "Continue anyway"
+msgstr "Continue anyway"
+
+#: src/lib/components/setup/step-checks.svelte
+msgid "Open the configured address"
+msgstr "Open the configured address"
+
+#: src/lib/components/setup/step-basics.svelte
+msgid "The basics"
+msgstr "The basics"
+
+#: src/lib/components/setup/step-basics.svelte
+msgid "All optional, and all changeable later under Admin. Leave anything as it is and continue."
+msgstr "All optional, and all changeable later under Admin. Leave anything as it is and continue."
+
+#: src/lib/components/setup/step-basics.svelte
+msgid "Shown in the navigation bar and on the sign-in page."
+msgstr "Shown in the navigation bar and on the sign-in page."
+
+#: src/lib/components/setup/step-basics.svelte
+msgid "Server name"
+msgstr "Server name"
+
+#: src/lib/components/setup/step-basics.svelte
+msgid "The default for sign-in pages and new profiles. Each profile can pick its own."
+msgstr "The default for sign-in pages and new profiles. Each profile can pick its own."
+
+#: src/lib/components/setup/step-basics.svelte
+msgid "A key is already set. Leave this empty to keep using it."
+msgstr "A key is already set. Leave this empty to keep using it."
+
+#: src/lib/components/setup/step-basics.svelte
+msgid "Posters, descriptions, cast and ratings come from <0>TMDB</0>, with a free key from your account there. Without one, titles show with plain artwork until you add a key under Admin → Site settings."
+msgstr "Posters, descriptions, cast and ratings come from <0>TMDB</0>, with a free key from your account there. Without one, titles show with plain artwork until you add a key under Admin → Site settings."
+
+#: src/lib/components/setup/step-media.svelte
+msgid "Where is your media?"
+msgstr "Where is your media?"
+
+#. 0: branding().appName
+#: src/lib/components/setup/step-media.svelte
+msgid "Nothing is uploaded or copied. Each machine that holds movies and series runs a small gateway, and {0} streams from it."
+msgstr "Nothing is uploaded or copied. Each machine that holds movies and series runs a small gateway, and {0} streams from it."
+
+#: src/lib/components/setup/step-media.svelte
+msgid "On this server"
+msgstr "On this server"
+
+#: src/lib/components/setup/step-media.svelte
+msgid "The files are on the machine that runs this server. It reads them itself."
+msgstr "The files are on the machine that runs this server. It reads them itself."
+
+#: src/lib/components/setup/step-media.svelte
+msgid "On another device"
+msgstr "On another device"
+
+#: src/lib/components/setup/step-media.svelte
+msgid "A NAS or another computer holds the files and connects to this server."
+msgstr "A NAS or another computer holds the files and connects to this server."
+
+#: src/lib/components/setup/step-media.svelte
+msgid "Both"
+msgstr "Both"
+
+#: src/lib/components/setup/step-media.svelte
+msgid "Some here, some elsewhere. This server first, then the other devices."
+msgstr "Some here, some elsewhere. This server first, then the other devices."
+
+#: src/lib/components/setup/step-media.svelte
+msgid "This install doesn't include the gateway, so media on this server's own machine needs the gateway installed on it like on any other device."
+msgstr "This install doesn't include the gateway, so media on this server's own machine needs the gateway installed on it like on any other device."
+
+#: src/lib/components/setup/step-local.svelte
+msgid "Media on this server"
+msgstr "Media on this server"
+
+#: src/lib/components/setup/step-local.svelte
+msgid "The server runs its own gateway for the files on this machine: it starts with the server, restarts if it stops, and needs nothing installed."
+msgstr "The server runs its own gateway for the files on this machine: it starts with the server, restarts if it stops, and needs nothing installed."
+
+#: src/lib/components/setup/step-local.svelte
+msgid "The first start takes a little while: it looks for ffmpeg and tests the graphics card for transcoding."
+msgstr "The first start takes a little while: it looks for ffmpeg and tests the graphics card for transcoding."
+
+#: src/lib/components/setup/step-local.svelte
+msgid "This install doesn't include the gateway"
+msgstr "This install doesn't include the gateway"
+
+#: src/lib/components/setup/step-local.svelte
+msgid "Continue, and add this machine like any other device in the next step."
+msgstr "Continue, and add this machine like any other device in the next step."
+
+#: src/lib/components/setup/step-local.svelte
+msgid "How this machine appears in the device list. You can rename it later."
+msgstr "How this machine appears in the device list. You can rename it later."
+
+#: src/lib/components/setup/step-local.svelte
+msgid "Start the gateway"
+msgstr "Start the gateway"
+
+#: src/lib/components/setup/step-remote.svelte
+msgid "Media on another device"
+msgstr "Media on another device"
+
+#: src/lib/components/setup/step-remote.svelte
+msgid "Name the computer or NAS that holds the files, then run one command on it. It installs the gateway there and connects it to this server."
+msgstr "Name the computer or NAS that holds the files, then run one command on it. It installs the gateway there and connects it to this server."
+
+#: src/lib/components/setup/step-remote.svelte
+msgid "Paired, waiting for it to connect"
+msgstr "Paired, waiting for it to connect"
+
+#: src/lib/components/setup/step-remote.svelte
+msgid "Another device"
+msgstr "Another device"
+
+#: src/lib/components/setup/step-remote.svelte
+msgid "How it appears in the device list. You can rename it later."
+msgstr "How it appears in the device list. You can rename it later."
+
+#. 0: flow.issued.name
+#: src/lib/components/setup/step-remote.svelte
+msgid "“{0}” is paired. It shows as online above once its gateway has started."
+msgstr "“{0}” is paired. It shows as online above once its gateway has started."
+
+#. 0: flow.issued.name
+#: src/lib/components/setup/step-remote.svelte
+msgid "Code for “{0}”"
+msgstr "Code for “{0}”"
+
+#: src/lib/components/setup/step-remote.svelte
+msgid "Pair another device"
+msgstr "Pair another device"
+
+#: src/lib/components/setup/library-form.svelte
+msgid "What the folder contains"
+msgstr "What the folder contains"
+
+#: src/lib/components/setup/library-form.svelte
+msgid "Add folder"
+msgstr "Add folder"
+
+#: src/lib/components/setup/library-form.svelte
+msgid "Folder"
+msgstr "Folder"
+
+#: src/lib/data/library-path.ts
+msgid "That folder doesn’t exist on this server"
+msgstr "That folder doesn’t exist on this server"
+
+#: src/routes/setup/+page.server.ts
+msgid "This server already has an administrator."
+msgstr "This server already has an administrator."
+
+#. 0: APP_NAME_MAX
+#: src/routes/setup/+page.server.ts
+msgid "The name can be at most {0} characters"
+msgstr "The name can be at most {0} characters"
+
+#: src/routes/setup/+page.server.ts
+msgid "TMDB rejected the key"
+msgstr "TMDB rejected the key"
+
+#: src/routes/admin/devices/+page.server.ts
+#: src/routes/setup/+page.server.ts
+msgid "The storage gateway isn’t included in this install"
+msgstr "The storage gateway isn’t included in this install"
+
+#: src/routes/setup/+page.server.ts
+msgid "Enter the folder path"
+msgstr "Enter the folder path"
+
+#: src/lib/components/setup/step-done.svelte
+msgid "# folder added. Its titles show up on the home page as the scan finds them."
+msgid_plural "# folders added. Their titles show up on the home page as the scans find them."
+msgstr[0] "# folder added. Its titles show up on the home page as the scan finds them."
+msgstr[1] "# folders added. Their titles show up on the home page as the scans find them."

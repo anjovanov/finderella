@@ -13,12 +13,15 @@
 	// inhibit it, the settings page previews it.
 	setScreensaver(new ScreensaverController());
 
-	// The admin area brings its own sidebar chrome and the auth pages and the
-	// profile picker stand alone; everywhere else the navbar shows (guests
+	// The admin area brings its own sidebar chrome and the auth pages, the
+	// profile picker and the first-run wizard stand alone; everywhere else the navbar shows (guests
 	// included, on a public hub). Error pages keep it.
 	const inAdmin = $derived(page.route.id?.startsWith('/admin') ?? false);
 	const authPage = $derived(
-		page.route.id === '/login' || page.route.id === '/register' || page.route.id === '/profiles'
+		page.route.id === '/login' ||
+			page.route.id === '/register' ||
+			page.route.id === '/profiles' ||
+			page.route.id === '/setup'
 	);
 	const showHeader = $derived(!authPage && (page.error !== null || !inAdmin));
 

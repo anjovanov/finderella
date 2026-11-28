@@ -16,6 +16,8 @@ export interface DeviceLibrary {
 export interface Device {
 	id: string;
 	name: string;
+	/** The hub runs this gateway itself, on its own machine. */
+	managed: boolean;
 	online: boolean;
 	gatewayVersion: string | null;
 	trickplay: boolean;

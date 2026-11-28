@@ -11,3 +11,19 @@ export function isAbsoluteLibraryPath(path: string): boolean {
 export function libraryNameFromPath(path: string): string {
 	return path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
 }
+
+/** Why a folder couldn't be added as a library (`addLibrary` on the server). */
+export type AddLibraryError = 'relative' | 'no-device' | 'no-folder' | 'duplicate';
+
+export function addLibraryErrorMessage(reason: AddLibraryError): string {
+	switch (reason) {
+		case 'relative':
+			return 'Use the full folder path, e.g. /mnt/media/Movies or D:\\Movies';
+		case 'no-device':
+			return 'Device not found';
+		case 'no-folder':
+			return 'That folder doesn’t exist on this server';
+		case 'duplicate':
+			return 'That folder is already a library on this device';
+	}
+}

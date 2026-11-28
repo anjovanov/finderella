@@ -23,6 +23,8 @@ done
 mkdir -p "$dest/packages/protocol" "$dest/packages/storage-gateway"
 cp -R build server drizzle package.json package-lock.json .npmrc .env.example README.md "$dest/"
 cp LICENSE THIRD-PARTY-NOTICES.md "$dest/"
+# Unit tests of the production server's own code are for the repo only.
+find "$dest/server" -name '*.test.js' -delete
 # Workspaces: npm ci needs every workspace's package.json. The protocol is bundled into
 # both builds, but npm still links it, so it ships as source (tests left out).
 cp packages/protocol/package.json "$dest/packages/protocol/"

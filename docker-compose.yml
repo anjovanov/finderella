@@ -9,13 +9,14 @@
 # then `docker compose up -d` and open the site. Put a TLS reverse proxy in front of port
 # 3000 that forwards WebSocket upgrades (see the README).
 #
-# Media on this same machine: the `gateway` service runs the bundled storage gateway.
-# Set MEDIA_DIR in `.env` to the folder that holds your media, then pair and start it:
+# Media on this same machine: set MEDIA_DIR in `.env` to the folder that holds your media
+# (it is mounted at /media in the hub's container), then pick "This machine" in the setup
+# wizard, or Admin → Devices → Pair a device. The hub runs the bundled storage gateway
+# itself; library paths are container paths, e.g. /media/Movies.
 #
-#   docker compose run --rm gateway pair --hub http://hub:3000 --code <code>
-#   docker compose --profile local-gateway up -d
-#
-# Library paths on the Devices page are then container paths, e.g. /media/Movies.
+# The separate `gateway` service below is the older way to do the same (pair it with
+# `docker compose run --rm gateway pair --hub http://hub:3000 --code <code>`, then
+# `docker compose --profile local-gateway up -d`). Use one or the other.
 # See docs/gateway-install.md for the details.
 
 name: finderella
@@ -49,6 +50,11 @@ services:
       TMDB_API_KEY: ${TMDB_API_KEY:-}
     ports:
       - '3000:3000'
+    volumes:
+      # For the gateway the hub runs itself ("This machine"). Read-write: downloaded
+      # subtitles are saved next to the video.
+      - ${MEDIA_DIR:-./media}:/media
+      - gateway-cache:/home/node/.cache/finderella-storage-gateway
 
   gateway:
     image: ghcr.io/anjovanov/finderella:${FINDERELLA_VERSION:-latest}

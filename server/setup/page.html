@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="robots" content="noindex" />
+		<meta name="theme-color" content="#101014" />
+		<title>Setup · Finderella</title>
+		<!--
+			The pre-boot setup page (server/setup/index.js serves it). Self-contained on
+			purpose: the app's build, styles and translations aren't available before the
+			hub is configured. Colours and the chapter bar mirror the app's dark theme and
+			the /setup wizard this page hands over to.
+		-->
+		<style>
+			:root {
+				--background: oklch(0.13 0.01 230);
+				--foreground: oklch(0.97 0.005 230);
+				--card: oklch(0.17 0.012 230);
+				--muted: oklch(0.23 0.012 230);
+				--muted-foreground: oklch(0.72 0.01 230);
+				--primary: oklch(0.78 0.12 210);
+				--primary-foreground: oklch(0.15 0.03 220);
+				--destructive: oklch(0.704 0.191 22.216);
+				--warning: oklch(0.8 0.14 70);
+				--border: oklch(1 0 0 / 10%);
+				--input: oklch(1 0 0 / 15%);
+				color-scheme: dark;
+			}
+			* {
+				box-sizing: border-box;
+			}
+			body {
+				margin: 0;
+				min-height: 100svh;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				gap: 2rem;
+				padding: 2.5rem 1rem;
+				background: var(--background);
+				color: var(--foreground);
+				font:
+					0.9375rem/1.5 system-ui,
+					-apple-system,
+					'Segoe UI',
+					Roboto,
+					sans-serif;
+			}
+			.wordmark {
+				margin: 0;
+				font-size: 1.25rem;
+				font-weight: 700;
+				letter-spacing: 0.25em;
+				text-transform: uppercase;
+				color: var(--primary);
+			}
+			main {
+				width: 100%;
+				max-width: 36rem;
+				display: flex;
+				flex-direction: column;
+				gap: 1.5rem;
+			}
+			/* Setup as a timeline: one chapter per step, the playhead on the current one. */
+			.chapters {
+				display: flex;
+				gap: 0.25rem;
+				margin: 0;
+				padding: 0;
+				list-style: none;
+			}
+			.chapters li {
+				position: relative;
+				flex: 1;
+				height: 0.25rem;
+				border-radius: 999px;
+				background: var(--muted);
+			}
+			.chapters li.reached {
+				background: var(--primary);
+			}
+			.chapters li.current::after {
+				content: '';
+				position: absolute;
+				top: 50%;
+				right: 0;
+				width: 0.75rem;
+				height: 0.75rem;
+				border-radius: 50%;
+				background: var(--primary);
+				box-shadow: 0 0 0 4px color-mix(in oklch, var(--primary) 25%, transparent);
+				transform: translate(50%, -50%);
+			}
+			.chapter-label {
+				display: flex;
+				justify-content: space-between;
+				margin: 0.5rem 0 0;
+				font-size: 0.75rem;
+			}
+			.chapter-label strong {
+				font-weight: 500;
+				letter-spacing: 0.025em;
+				text-transform: uppercase;
+			}
+			.chapter-label span {
+				color: var(--muted-foreground);
+				font-variant-numeric: tabular-nums;
+			}
+			section {
+				display: flex;
+				flex-direction: column;
+				gap: 1.25rem;
+				padding: 1.5rem;
+				border: 1px solid var(--border);
+				border-radius: 1.5rem;
+				background: var(--card);
+			}
+			section[hidden] {
+				display: none;
+			}
+			h1 {
+				margin: 0;
+				font-size: 1rem;
+				font-weight: 500;
+			}
+			p {
+				margin: 0;
+			}
+			.lede,
+			.hint,
+			li small {
+				color: var(--muted-foreground);
+			}
+			.lede {
+				margin-top: -0.75rem;
+				font-size: 0.875rem;
+			}
+			.hint {
+				font-size: 0.8125rem;
+			}
+			label {
+				display: flex;
+				flex-direction: column;
+				gap: 0.375rem;
+				font-size: 0.875rem;
+				font-weight: 500;
+			}
+			input {
+				width: 100%;
+				height: 2.25rem;
+				padding: 0 0.875rem;
+				border: 1px solid var(--input);
+				border-radius: 999px;
+				background: color-mix(in oklch, var(--input) 30%, transparent);
+				color: inherit;
+				font: inherit;
+				font-weight: 400;
+				outline: none;
+			}
+			input:focus-visible,
+			button:focus-visible,
+			summary:focus-visible,
+			a:focus-visible {
+				border-color: var(--primary);
+				box-shadow: 0 0 0 3px color-mix(in oklch, var(--primary) 50%, transparent);
+				outline: none;
+			}
+			input.code {
+				height: 3rem;
+				font:
+					600 1.5rem ui-monospace,
+					'SF Mono',
+					Menlo,
+					Consolas,
+					monospace;
+				letter-spacing: 0.2em;
+				text-align: center;
+				text-transform: uppercase;
+			}
+			.grid {
+				display: grid;
+				grid-template-columns: 1fr 7rem;
+				gap: 1rem;
+			}
+			.row {
+				display: flex;
+				flex-wrap: wrap;
+				justify-content: flex-end;
+				gap: 0.5rem;
+			}
+			button {
+				height: 2.25rem;
+				padding: 0 1rem;
+				border: 1px solid transparent;
+				border-radius: 999px;
+				background: var(--primary);
+				color: var(--primary-foreground);
+				font: inherit;
+				font-size: 0.875rem;
+				font-weight: 500;
+				cursor: pointer;
+			}
+			button.quiet {
+				border-color: var(--border);
+				background: transparent;
+				color: var(--foreground);
+			}
+			button:disabled {
+				opacity: 0.5;
+				cursor: default;
+			}
+			.result {
+				padding: 0.75rem 1rem;
+				border: 1px solid var(--border);
+				border-radius: 0.75rem;
+				font-size: 0.875rem;
+			}
+			.result:empty {
+				display: none;
+			}
+			.result.ok {
+				border-color: color-mix(in oklch, var(--primary) 50%, transparent);
+			}
+			.result.warn {
+				border-color: color-mix(in oklch, var(--warning) 60%, transparent);
+			}
+			.result.bad {
+				border-color: color-mix(in oklch, var(--destructive) 60%, transparent);
+				color: var(--destructive);
+			}
+			.checks {
+				display: flex;
+				flex-direction: column;
+				gap: 1rem;
+				margin: 0;
+				padding: 0;
+				list-style: none;
+			}
+			.checks li {
+				display: grid;
+				grid-template-columns: 1.25rem 1fr;
+				gap: 0.125rem 0.75rem;
+				font-size: 0.875rem;
+				font-weight: 500;
+			}
+			.checks li::before {
+				content: '✓';
+				color: var(--primary);
+			}
+			.checks li.bad::before {
+				content: '!';
+				color: var(--destructive);
+				font-weight: 700;
+			}
+			.checks small {
+				grid-column: 2;
+				font-size: 0.8125rem;
+				font-weight: 400;
+				overflow-wrap: anywhere;
+			}
+			details {
+				border: 1px solid var(--border);
+				border-radius: 0.75rem;
+				font-size: 0.875rem;
+			}
+			summary {
+				padding: 0.75rem 1rem;
+				border-radius: 0.75rem;
+				cursor: pointer;
+			}
+			details > div {
+				display: flex;
+				flex-direction: column;
+				gap: 0.75rem;
+				padding: 0 1rem 1rem;
+			}
+			pre {
+				margin: 0;
+				padding: 0.75rem 1rem;
+				border-radius: 0.75rem;
+				background: var(--muted);
+				font:
+					0.75rem/1.6 ui-monospace,
+					'SF Mono',
+					Menlo,
+					Consolas,
+					monospace;
+				white-space: pre-wrap;
+				overflow-wrap: anywhere;
+			}
+			a {
+				color: var(--primary);
+				border-radius: 0.25rem;
+			}
+			@media (max-width: 30rem) {
+				.grid {
+					grid-template-columns: 1fr;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<p class="wordmark">Finderella</p>
+		<main>
+			<nav aria-label="Setup progress">
+				<ol class="chapters" id="chapters">
+					<li></li>
+					<li></li>
+					<li></li>
+					<li></li>
+					<li></li>
+				</ol>
+				<p class="chapter-label">
+					<strong id="chapter-name"></strong><span id="chapter-count"></span>
+				</p>
+			</nav>
+
+			<section id="view-code">
+				<h1>Set up this server</h1>
+				<p class="lede">
+					This server has no configuration yet. To show it is yours, enter the setup code printed in
+					the terminal where it was started.
+				</p>
+				<form id="form-code">
+					<label>
+						Setup code
+						<input
+							class="code"
+							id="code"
+							maxlength="9"
+							autocomplete="off"
+							autocapitalize="characters"
+							spellcheck="false"
+							placeholder="ABCD-EFGH"
+							required
+						/>
+					</label>
+				</form>
+				<p class="result bad" id="code-error" role="alert"></p>
+				<div class="row"><button type="submit" form="form-code">Continue</button></div>
+			</section>
+
+			<section id="view-checks" hidden>
+				<h1>This machine</h1>
+				<p class="lede">What the server needs here before it can start.</p>
+				<ul class="checks" id="checks"></ul>
+				<div class="row"><button type="button" id="checks-next">Continue</button></div>
+			</section>
+
+			<section id="view-database" hidden>
+				<h1>Database</h1>
+				<p class="lede" id="database-lede">
+					Accounts, the catalog and watch progress live in a PostgreSQL database. Enter one this
+					server may use.
+				</p>
+				<form id="form-database">
+					<div class="grid">
+						<label>Host <input id="db-host" value="localhost" autocomplete="off" required /></label>
+						<label
+							>Port <input id="db-port" value="5432" inputmode="numeric" autocomplete="off"
+						/></label>
+					</div>
+					<label
+						>Database <input id="db-name" value="finderella" autocomplete="off" required
+					/></label>
+					<label>User <input id="db-user" value="finderella" autocomplete="off" required /></label>
+					<label>Password <input id="db-password" type="password" autocomplete="off" /></label>
+				</form>
+				<details id="create-help">
+					<summary>No database for it yet?</summary>
+					<div>
+						<p class="hint">
+							With PostgreSQL installed on this machine, these two commands create a user and a
+							database for the server. Run them in a terminal, then use the values below.
+						</p>
+						<pre id="create-commands"></pre>
+						<div class="row">
+							<button type="button" class="quiet" id="create-fill">Fill in these values</button>
+						</div>
+						<p class="hint">
+							PostgreSQL itself is not installed by this page. Get it from
+							<a href="https://www.postgresql.org/download/" target="_blank" rel="noreferrer"
+								>postgresql.org/download</a
+							>
+							or your system's package manager.
+						</p>
+					</div>
+				</details>
+				<p class="result" id="database-result" role="status"></p>
+				<div class="row">
+					<button type="submit" form="form-database" class="quiet" id="database-test">
+						Test connection
+					</button>
+					<button type="button" id="database-next" disabled>Continue</button>
+				</div>
+			</section>
+
+			<section id="view-address" hidden>
+				<h1>Site address</h1>
+				<p class="lede">
+					The address people open in a browser to reach this server. Sign-in only works at this
+					address.
+				</p>
+				<form id="form-address">
+					<label>
+						Address
+						<input id="origin" type="url" placeholder="https://stream.example.com" required />
+					</label>
+				</form>
+				<p class="hint">
+					Filled in with the address you are using now. If the server will sit behind a reverse
+					proxy with its own domain, enter that address instead. It can be changed later as
+					<code>ORIGIN</code> in the configuration file.
+				</p>
+				<p class="result bad" id="address-error" role="alert"></p>
+				<div class="row"><button type="submit" form="form-address">Finish setup</button></div>
+			</section>
+
+			<section id="view-finish" hidden>
+				<h1 id="finish-title">Starting the server</h1>
+				<p class="lede" id="finish-text">
+					Creating the tables, writing the configuration and starting up. This page moves on by
+					itself.
+				</p>
+				<p class="result bad" id="finish-error" role="alert"></p>
+			</section>
+		</main>
+
+		<script>
+			'use strict';
+			const $ = (id) => document.getElementById(id);
+			const CHAPTERS = ['Code', 'This machine', 'Database', 'Site address', 'Start'];
+			const VIEWS = ['code', 'checks', 'database', 'address', 'finish'];
+
+			let setupCode = '';
+			let preset = { database: false, origin: false };
+			let databaseOk = false;
+
+			function show(view) {
+				const index = VIEWS.indexOf(view);
+				for (const name of VIEWS) $('view-' + name).hidden = name !== view;
+				[...$('chapters').children].forEach((li, i) => {
+					li.className = i < index ? 'reached' : i === index ? 'reached current' : '';
+				});
+				$('chapter-name').textContent = CHAPTERS[index];
+				$('chapter-count').textContent = index + 1 + ' / ' + VIEWS.length;
+				$('view-' + view)
+					.querySelector('input:not([type=hidden]), button')
+					?.focus();
+			}
+
+			/** POST to the setup server. A refused code sends the visitor back to the first step. */
+			async function post(path, body) {
+				const res = await fetch(path, {
+					method: 'POST',
+					headers: { 'content-type': 'application/json', 'x-setup-code': setupCode },
+					body: JSON.stringify(body ?? {})
+				});
+				const data = await res.json();
+				if (res.status === 401 || res.status === 429) {
+					show('code');
+					$('code-error').textContent = data.error.message;
+					throw new Error('code refused');
+				}
+				return data;
+			}
+
+			function setResult(id, kind, message) {
+				const node = $(id);
+				node.className = 'result' + (kind ? ' ' + kind : '');
+				node.textContent = message;
+			}
+
+			// --- 1. Code ---
+			$('form-code').addEventListener('submit', async (event) => {
+				event.preventDefault();
+				setupCode = $('code').value.trim();
+				$('code-error').textContent = '';
+				let data;
+				try {
+					data = await post('/__setup/unlock');
+				} catch {
+					return;
+				}
+				preset = data.preset;
+				const list = $('checks');
+				list.replaceChildren();
+				const add = (ok, title, detail) => {
+					const li = document.createElement('li');
+					if (!ok) li.className = 'bad';
+					const small = document.createElement('small');
+					small.textContent = detail;
+					li.append(title, small);
+					list.append(li);
+				};
+				add(
+					data.node.ok,
+					'Node.js ' + data.node.version,
+					data.node.ok
+						? 'New enough for this server.'
+						: 'Too old: version ' +
+								data.node.needed +
+								' or newer is needed. Update Node.js and start the server again.'
+				);
+				add(
+					data.envFile.writable,
+					'Configuration file',
+					data.envFile.writable
+						? 'Will be written to ' + data.envFile.path
+						: data.envFile.path +
+								' cannot be written by the account running the server. Make its folder writable, then start the server again.'
+				);
+				$('checks-next').disabled = !(data.node.ok && data.envFile.writable);
+				show('checks');
+			});
+
+			// --- 2. Checks ---
+			$('checks-next').addEventListener('click', () => {
+				if (preset.database) {
+					$('form-database').hidden = true;
+					$('create-help').hidden = true;
+					$('database-lede').textContent =
+						'A database is already configured for this server. Test that it can be reached.';
+				}
+				show('database');
+			});
+
+			// --- 3. Database ---
+			const databaseFields = () => ({
+				host: $('db-host').value,
+				port: $('db-port').value,
+				database: $('db-name').value,
+				user: $('db-user').value,
+				password: $('db-password').value
+			});
+
+			function resetDatabaseTest() {
+				databaseOk = false;
+				$('database-next').disabled = true;
+				setResult('database-result', '', '');
+			}
+			for (const id of ['db-host', 'db-port', 'db-name', 'db-user', 'db-password']) {
+				$(id).addEventListener('input', resetDatabaseTest);
+			}
+
+			const STATE_TEXT = {
+				empty: 'The database is empty; the tables will be created.',
+				finderella: 'This is an existing Finderella database: its accounts and catalog are kept.',
+				other:
+					'It already holds other tables. Finderella adds its own beside them; a database of its own is cleaner.',
+				unjournaled:
+					'It holds Finderella tables without a migration history; they are left exactly as they are.'
+			};
+
+			function databaseErrorText(error) {
+				const fields = databaseFields();
+				if (error.code === 'refused') {
+					return error.message + ' Install or start PostgreSQL, then test again.';
+				}
+				if (error.code === 'no-database') {
+					return error.message + ' Open "No database for it yet?" below to create it.';
+				}
+				if (error.code === 'no-permission') {
+					return (
+						error.message +
+						' Make it the owner: sudo -u postgres psql -c \'ALTER DATABASE "' +
+						fields.database +
+						'" OWNER TO "' +
+						fields.user +
+						'"\''
+					);
+				}
+				return error.message;
+			}
+
+			async function testDatabase() {
+				$('database-test').disabled = true;
+				setResult('database-result', '', 'Connecting…');
+				let data;
+				try {
+					data = await post('/__setup/database', databaseFields());
+				} catch {
+					return;
+				} finally {
+					$('database-test').disabled = false;
+				}
+				if (!data.ok) {
+					databaseOk = false;
+					$('database-next').disabled = true;
+					setResult('database-result', 'bad', databaseErrorText(data.error));
+					if (data.error.code === 'no-database') $('create-help').open = true;
+					return;
+				}
+				databaseOk = true;
+				$('database-next').disabled = false;
+				setResult(
+					'database-result',
+					data.state === 'empty' || data.state === 'finderella' ? 'ok' : 'warn',
+					'Connected to PostgreSQL ' + data.version + '. ' + STATE_TEXT[data.state]
+				);
+				$('database-next').focus();
+			}
+			$('form-database').addEventListener('submit', (event) => {
+				event.preventDefault();
+				void testDatabase();
+			});
+			$('database-test').addEventListener('click', (event) => {
+				// With the form hidden (a preconfigured database) the button still tests.
+				if ($('form-database').hidden) {
+					event.preventDefault();
+					void testDatabase();
+				}
+			});
+
+			// The "create one" helper: a password made here, shown in the commands and filled into the form.
+			const suggested = (() => {
+				const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+				const random = crypto.getRandomValues(new Uint32Array(24));
+				return Array.from(random, (n) => alphabet[n % alphabet.length]).join('');
+			})();
+			$('create-commands').textContent =
+				'sudo -u postgres psql -c "CREATE USER finderella WITH PASSWORD \'' +
+				suggested +
+				'\'"\n' +
+				'sudo -u postgres createdb -O finderella finderella';
+			$('create-fill').addEventListener('click', () => {
+				$('db-host').value = 'localhost';
+				$('db-port').value = '5432';
+				$('db-name').value = 'finderella';
+				$('db-user').value = 'finderella';
+				$('db-password').value = suggested;
+				resetDatabaseTest();
+				$('database-test').focus();
+			});
+
+			$('database-next').addEventListener('click', () => {
+				if (!databaseOk) return;
+				if (preset.origin) return void finish();
+				if (!$('origin').value) $('origin').value = location.origin;
+				show('address');
+			});
+
+			// --- 4. Address, 5. Finish ---
+			$('form-address').addEventListener('submit', (event) => {
+				event.preventDefault();
+				$('address-error').textContent = '';
+				void finish();
+			});
+
+			async function finish() {
+				show('finish');
+				$('finish-error').textContent = '';
+				let data;
+				try {
+					data = await post('/__setup/finish', { ...databaseFields(), origin: $('origin').value });
+				} catch (err) {
+					if (err instanceof Error && err.message === 'code refused') return;
+					data = { ok: false, error: { message: 'The setup server did not answer.' } };
+				}
+				if (!data.ok) {
+					// Back to the step the problem belongs to.
+					if (data.error.code === 'origin') {
+						show('address');
+						$('address-error').textContent = data.error.message;
+					} else if (data.error.code === 'migrate' || data.error.code === 'env-write') {
+						$('finish-title').textContent = "Setup couldn't finish";
+						$('finish-text').textContent = 'Fix the problem below, then reload this page.';
+						$('finish-error').textContent = data.error.message;
+					} else {
+						show('database');
+						setResult('database-result', 'bad', databaseErrorText(data.error));
+						databaseOk = false;
+						$('database-next').disabled = true;
+					}
+					return;
+				}
+				await waitForHub();
+			}
+
+			/** The setup server has closed; the hub takes the same port a moment later. */
+			async function waitForHub() {
+				const deadline = Date.now() + 90_000;
+				while (Date.now() < deadline) {
+					await new Promise((resolve) => setTimeout(resolve, 1000));
+					try {
+						const res = await fetch('/__setup/status', { cache: 'no-store' });
+						const isSetupServer =
+							res.ok &&
+							(res.headers.get('content-type') ?? '').includes('application/json') &&
+							(await res.json()).setup === true;
+						if (!isSetupServer) {
+							location.replace('/setup');
+							return;
+						}
+					} catch {
+						// nothing is listening during the hand-over
+					}
+				}
+				$('finish-title').textContent = "The server hasn't come back";
+				$('finish-text').textContent =
+					'The configuration was written. Look at the terminal for an error, then start the server again.';
+			}
+
+			show('code');
+		</script>
+	</body>
+</html>

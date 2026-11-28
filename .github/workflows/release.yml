@@ -7,7 +7,8 @@
 #   finderella-hub-<version>.tar.gz tarball (it includes the storage gateway) and
 #   docker-compose.yml;
 # - the storage gateway: finderella-storage-gateway-<version>.tgz, plus an unversioned copy
-#   so releases/latest/download/finderella-storage-gateway.tgz always points at the newest.
+#   so releases/latest/download/finderella-storage-gateway.tgz always points at the newest,
+#   and its installers install-gateway.sh (Linux, macOS) and install-gateway.ps1 (Windows).
 # A tag with a hyphen (v0.2.0-rc.1) publishes a prerelease and leaves the image's `latest` alone.
 name: Release
 
@@ -171,4 +172,5 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --verify-tag $flags \
             --title "Finderella $VERSION" \
             --notes-file release-out/notes.md \
-            release-out/*.tar.gz release-out/*.tgz release-out/SHA256SUMS docker-compose.yml
+            release-out/*.tar.gz release-out/*.tgz release-out/SHA256SUMS docker-compose.yml \
+            scripts/install-gateway.sh scripts/install-gateway.ps1

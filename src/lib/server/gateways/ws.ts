@@ -11,6 +11,7 @@ import {
 } from '@finderella/protocol';
 import { dev } from '$app/environment';
 import { env } from '$env/dynamic/private';
+import { acceptProbe, isProbe } from '$lib/server/ws-probe';
 import { db } from '$lib/server/db';
 import { gateway, library, user } from '$lib/server/db/schema';
 import { ADMIN_ROLE } from '$lib/auth-roles';
@@ -44,6 +45,11 @@ export async function handleUpgrade(
 	head: Buffer
 ): Promise<void> {
 	try {
+		// The setup wizard asking "do upgrades reach the hub?" (see ws-probe.ts).
+		if (isProbe(req)) {
+			acceptProbe(req, socket, head);
+			return;
+		}
 		const row = await authenticate(bearerToken(req.headers.authorization));
 		if (!row) {
 			log.warn('rejected gateway upgrade: bad or missing token');

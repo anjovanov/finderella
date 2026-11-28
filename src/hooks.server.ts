@@ -3,13 +3,14 @@ import { sequence } from '@sveltejs/kit/hooks';
 import { building } from '$app/environment';
 import { auth } from '$lib/server/auth';
 import { isAdmin } from '$lib/auth-roles';
-import { defaultLocale, getBranding, loginRequired } from '$lib/server/site-settings';
+import { defaultLocale, getBranding, loginRequired, setupStatus } from '$lib/server/site-settings';
 import { markSeen } from '$lib/server/stats/seen';
 import { markSessionActive } from '$lib/server/account-sessions';
 import { setActiveProfile } from '$lib/server/active-profile';
 import { ensurePrimaryProfile, listProfiles } from '$lib/server/profiles';
 import { pickActiveProfile } from '$lib/data/profiles';
 import { brandStyleSheet } from '$lib/data/branding';
+import { setupGate } from '$lib/data/setup';
 import { svelteKitHandler } from 'better-auth/svelte-kit';
 import { loadLocales, runWithLocale } from 'wuchale/load-utils/server';
 import { locales } from './locales/data.js';
@@ -50,6 +51,13 @@ export const init: ServerInit = async () => {
 	// Periodic library rescans (admin → Site settings → Library scanning).
 	const { startScanScheduler } = await import('$lib/server/gateways/scan-schedule');
 	startScanScheduler();
+	// The hub's own gateway (media on this machine), if one was set up. The
+	// production server calls the shutdown bridge before it exits.
+	const local = await import('$lib/server/gateways/local');
+	(globalThis as Record<string, unknown>).__finderellaShutdown = local.stopLocalGateway;
+	void local
+		.startManagedGateway()
+		.catch((err) => console.error('local gateway failed to start', err));
 };
 
 // Paths reachable without a session. /api/auth/* is Better Auth's own surface;
@@ -136,7 +144,18 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 		}
 	}
 
-	if (!event.locals.user && !isPublic(event.url.pathname)) {
+	// The first-run wizard: a hub without accounts shows /setup to whoever opens it,
+	// and an admin is brought back to it until it is finished or skipped.
+	const gate = setupGate({
+		pathname: event.url.pathname,
+		method: event.request.method,
+		...(await setupStatus()),
+		signedIn: !!event.locals.user,
+		isAdmin: isAdmin(event.locals.user)
+	});
+	if (gate.kind === 'redirect') redirect(303, gate.to);
+
+	if (!event.locals.user && gate.kind !== 'public' && !isPublic(event.url.pathname)) {
 		// Site settings decide whether guests may browse; account pages never.
 		const needsAccount =
 			matchesPrefix(event.url.pathname, ACCOUNT_PREFIXES) || (await loginRequired());

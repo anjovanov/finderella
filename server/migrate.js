@@ -7,24 +7,34 @@
  * drizzle.__drizzle_migrations journal, so the two are interchangeable.
  *
  *   node --env-file-if-exists=.env server/migrate.js   (npm run db:migrate:deploy)
+ *
+ * The pre-boot setup (server/setup) imports `runMigrations` to create the
+ * tables of a database it was just given.
  */
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import postgres from 'postgres';
 
-const url = process.env.DATABASE_URL;
-if (!url) {
-	console.error('DATABASE_URL is not set');
-	process.exit(1);
+/** @param {string} url */
+export async function runMigrations(url) {
+	const client = postgres(url, { max: 1, onnotice: () => {} });
+	try {
+		await migrate(drizzle(client), {
+			migrationsFolder: fileURLToPath(new URL('../drizzle', import.meta.url))
+		});
+	} finally {
+		await client.end();
+	}
 }
 
-const client = postgres(url, { max: 1, onnotice: () => {} });
-try {
-	await migrate(drizzle(client), {
-		migrationsFolder: fileURLToPath(new URL('../drizzle', import.meta.url))
-	});
+// Run directly (not imported): the command-line tool.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+	const url = process.env.DATABASE_URL;
+	if (!url) {
+		console.error('DATABASE_URL is not set');
+		process.exit(1);
+	}
+	await runMigrations(url);
 	console.log('finderella: database migrations are up to date');
-} finally {
-	await client.end();
 }

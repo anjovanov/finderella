@@ -60,6 +60,12 @@ export const gateway = pgTable('gateway', {
 	pairedByUserId: text('paired_by_user_id')
 		.notNull()
 		.references(() => user.id),
+	/**
+	 * The hub runs this gateway itself, as a child process on its own machine
+	 * ($lib/server/gateways/local). At most one row; its token is re-minted on
+	 * every start and handed to the child, so no config file holds it.
+	 */
+	managed: boolean('managed').notNull().default(false),
 	gatewayVersion: text('gateway_version'),
 	capabilities: jsonb('capabilities').$type<GatewayCapabilitiesJson>(),
 	lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),

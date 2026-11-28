@@ -25,6 +25,100 @@ forwarding or router configuration**.
   transcodes decode and encode on it; otherwise they run on the CPU. See
   [Hardware acceleration](#hardware-acceleration-gpu).
 
+## The short way
+
+**Media on the hub's own machine** needs nothing installed: in the setup wizard choose
+**On this server**, or in **Admin → Devices → Pair a device** click **Run it on this
+server**. The hub starts the gateway that ships with it, restarts it if it stops, and
+starts it again with every hub start. See [Media on the hub's own machine](#media-on-the-hubs-own-machine).
+
+**Media on another device:** in the wizard or in **Admin → Devices → Pair a device**, name
+the device and generate a code. The hub then shows one line with its address and the code
+filled in. Run it on the device:
+
+```sh
+# Linux, macOS
+curl -fsSL https://github.com/anjovanov/finderella/releases/latest/download/install-gateway.sh | sh -s -- --hub https://your-hub-domain --code ABCD1234
+```
+
+```powershell
+# Windows (PowerShell)
+& ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://github.com/anjovanov/finderella/releases/latest/download/install-gateway.ps1'))) -Hub https://your-hub-domain -Code ABCD1234
+```
+
+The installer (`scripts/install-gateway.sh` / `.ps1` in the repository, attached to every
+release):
+
+1. checks for Node.js 22+ (it does not install Node.js);
+2. downloads the gateway from the release and verifies it against the release's `SHA256SUMS`;
+3. installs it under your home folder, without `sudo` or administrator rights
+   (`~/.local/share/finderella-storage-gateway` with the command linked in `~/.local/bin`;
+   on Windows `%LOCALAPPDATA%\finderella-storage-gateway`, added to your `PATH`);
+4. pairs it with the hub;
+5. keeps it running: a systemd **user** service on Linux, a LaunchAgent on macOS, a
+   scheduled task that starts when you log on on Windows.
+
+| Option                           | What it does                                             |
+| -------------------------------- | -------------------------------------------------------- |
+| `--hub <url> --code <code>`      | Pair with the hub (`-Hub`, `-Code` on Windows).          |
+| `--version <x.y.z>` (`-Version`) | Install that release instead of the newest.              |
+| `--no-service` (`-NoService`)    | Install and pair only; start it yourself with `connect`. |
+| `--uninstall` (`-Uninstall`)     | Remove the service and the files. The pairing is kept.   |
+
+Notes:
+
+- **Linux:** a user service stops when you log out unless lingering is on. The installer
+  turns it on, or prints `sudo loginctl enable-linger <you>` when it isn't allowed to.
+  Without a systemd user session (containers, some minimal systems) it prints the command
+  to start the gateway yourself. Logs: `journalctl --user -u finderella-storage-gateway -f`.
+- **macOS:** logs go to `~/Library/Logs/finderella-storage-gateway.log`. Media on an
+  external drive, a network volume or in Desktop/Documents/Downloads needs Full Disk
+  Access for `node` (see [macOS](#macos-launchd)).
+- **Windows:** the task runs while you are logged on. For a machine nobody logs on to, see
+  [Windows](#windows).
+- Run the same line again (without `--hub`/`--code`) to **update**.
+
+### Docker
+
+On a device where Docker is the convenient way to run things (many NAS systems), pair
+once and start the hub's image as a gateway. The pairing dialog shows both lines filled in:
+
+```sh
+docker run --rm -v finderella-gateway-config:/home/node/.config/finderella-storage-gateway \
+  --entrypoint node ghcr.io/anjovanov/finderella packages/storage-gateway/dist/cli.js \
+  pair --hub https://your-hub-domain --code ABCD1234
+docker run -d --name finderella-gateway --restart unless-stopped \
+  -v finderella-gateway-config:/home/node/.config/finderella-storage-gateway \
+  -v finderella-gateway-cache:/home/node/.cache/finderella-storage-gateway \
+  -v /path/to/media:/media \
+  --entrypoint node ghcr.io/anjovanov/finderella packages/storage-gateway/dist/cli.js connect
+```
+
+Library paths are then the container's, e.g. `/media/Movies`. The container runs as UID
+1000, which needs read access to the media and write access for downloaded subtitles. The
+image's bundled ffmpeg has no GPU encoders, so transcodes run on the CPU.
+
+### Media on the hub's own machine
+
+The hub tarball and the Docker image both include the gateway, and the hub runs it for
+you (**On this server** / **Run it on this server**). It appears on the Devices page with
+a **Runs on this server** badge. It has no pairing code and no config file: the hub mints
+a new token for it at every start and connects it over loopback, so it never goes
+through your reverse proxy. Revoking the device stops it.
+
+- **Tarball / source install:** library paths are ordinary paths on that machine. The
+  gateway runs as the account that runs the hub, which needs read access to the media
+  (and write access for downloaded subtitles). A source checkout needs
+  `npm run build --workspace @finderella/storage-gateway` first.
+- **Docker:** set `MEDIA_DIR` in `.env` to the folder that holds your media; the compose
+  file mounts it at `/media` in the hub's container, so library paths are `/media/...`.
+  The compose file's separate `gateway` service (profile `local-gateway`) is the older
+  way to do the same and still works; use one or the other.
+
+## Installing by hand
+
+The steps the installer automates, for when you'd rather do them yourself.
+
 ## 1. Install the storage gateway
 
 Install the newest release:
@@ -43,45 +137,6 @@ Verify:
 ```sh
 finderella-storage-gateway --version
 ```
-
-### Alternative: gateway on the same machine as the hub
-
-If your media lives on the machine that hosts the hub, you don't need to install anything
-else: the hub tarball and the Docker image both include the gateway.
-
-**Hub from the release tarball** (or a source checkout, after
-`npm run build --workspace @finderella/storage-gateway`): run the gateway with `node` from
-the hub's folder instead of the global command. They are the same file; the
-`finderella-storage-gateway` bin is a symlink to `dist/cli.js`.
-
-```sh
-node packages/storage-gateway/dist/cli.js pair --hub http://localhost:3000 --code ABCD1234
-node packages/storage-gateway/dist/cli.js connect
-```
-
-Pairing against `http://localhost:3000` is deliberate: the token exchange and the
-WebSocket stay on loopback (your reverse proxy still handles TLS for browsers).
-Everything below applies unchanged. Substitute
-`node /path/to/hub/packages/storage-gateway/dist/cli.js connect` as the `ExecStart` in
-the systemd unit. A production hub requires the real pairing flow (the
-`GATEWAY_DEV_TOKEN` shortcut only works under `npm run dev`). The gateway updates
-with the hub: install a new hub release and restart both services.
-
-**Hub in Docker** (`docker-compose.yml` from the release): set `MEDIA_DIR` in `.env` to
-the folder that holds your media (mounted at `/media` in the container), generate a
-pairing code (step 2), then:
-
-```sh
-docker compose run --rm gateway pair --hub http://hub:3000 --code ABCD1234
-docker compose --profile local-gateway up -d
-```
-
-The token and caches live in the `gateway-config` and `gateway-cache` volumes. On the
-Devices page, enter library paths as the container sees them, e.g. `/media/Movies`. The
-container runs as UID 1000, which needs read access to the media and write access for
-downloaded subtitles. The image's bundled ffmpeg has no GPU encoders, so
-transcodes run on the CPU. For GPU transcoding, run the gateway outside Docker with a
-system ffmpeg (see [Hardware acceleration](#hardware-acceleration-gpu)).
 
 ## 2. Generate a pairing code (hub)
 
@@ -161,6 +216,9 @@ Shows/
 Posters, synopses and episode titles appear a little after a scan finishes when the hub has a `TMDB_API_KEY` configured (see the hub's `.env.example`).
 
 ## 6. Run it permanently
+
+The installer sets this up for you; these are the manual equivalents (the system-wide
+systemd unit, running on Windows without anyone logged on).
 
 `connect` is a foreground process. Stopping it (Ctrl+C or the service
 manager) also stops any ffmpeg it started.
@@ -253,10 +311,21 @@ the library path instead.
 
 ## Updating
 
+Installed with the one-line installer: run it again, without `--hub`/`--code`. It
+installs the newest release and restarts the service.
+
+```sh
+curl -fsSL https://github.com/anjovanov/finderella/releases/latest/download/install-gateway.sh | sh
+```
+
+Installed by hand:
+
 ```sh
 npm install -g https://github.com/anjovanov/finderella/releases/latest/download/finderella-storage-gateway.tgz
 sudo systemctl restart finderella-storage-gateway
 ```
+
+The hub's own gateway ("Runs on this server") updates with the hub.
 
 The release notes say when a release has no gateway changes; updating is optional then.
 

@@ -253,6 +253,13 @@
       "when": 1793496012669,
       "tag": "0035_account_drop_issuer",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795867435820,
+      "tag": "0036_setup_wizard",
+      "breakpoints": true
     }
   ]
 }

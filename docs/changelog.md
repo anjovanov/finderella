@@ -5,7 +5,14 @@
 **Device pairing** (no schema change).
 
 - **A paired device gets the name you typed on the hub.** The name entered in **Admin → Devices → Pair a device** was replaced by the gateway's `--name` whenever the pair command passed one, as the install guide suggested. The hub's name is now the only one, and the gateway's `pair` command no longer has a `--name` option (a gateway that still sends a name pairs fine; the name is ignored). Rename a device on the Devices page.
-- **The pairing dialog shows the commands as `node packages/storage-gateway/dist/cli.js pair …` / `… connect`**, run from the Finderella folder, instead of the global `finderella-storage-gateway` command.
+
+**Guided setup** (migration `0036_setup_wizard`: `gateway.managed`, `site_settings.setup_completed_at`).
+
+- **A hub installed without Docker sets itself up in the browser.** Unpack the release, run `npm ci --omit=dev` and `npm start`, and open the address it prints. A setup page asks for the code shown in the terminal, checks Node.js and PostgreSQL (with a plain explanation when the database can't be reached, doesn't exist or can't be written to, and the commands that create one), takes the site address, writes `.env`, creates the tables and starts the server. No more `cp .env.example .env` and `db:migrate:deploy` by hand. Docker installs skip this: the compose file already supplies everything.
+- **A new server opens on a setup wizard** at `/setup`. It checks that the address and live connections (WebSockets through your reverse proxy) work, creates the administrator account, takes the server name, language and TMDB key (all optional), then asks where your media is: on this server, on another device, or both. It brings those devices online, adds the first folders and starts their scans. **Skip setup** leaves it at any point. Servers that already have an account never see it.
+- **The server can run the gateway for media on its own machine.** Choose **On this server** in the wizard, or **Run it on this server** in **Admin → Devices → Pair a device**: no code, no command. The server starts the bundled gateway, restarts it if it stops, and starts it again whenever the server starts. On Docker, set `MEDIA_DIR` in `.env`; the folder appears as `/media` inside the hub's container.
+- **One line installs the gateway on another device.** The pairing dialog and the wizard show a command for Linux/macOS, Windows (PowerShell) and Docker with your server's address and the code filled in. The Linux/macOS and Windows scripts download the gateway from the release, verify its checksum, install it under your home folder without administrator rights, pair it and keep it running (a systemd user service, a macOS LaunchAgent, or a Windows scheduled task). Node.js 22 or newer has to be installed first. Run the same line again to update; `--uninstall` / `-Uninstall` removes it.
+- `npm start` no longer needs a `.env` file to exist and reads it itself; `node --env-file=.env server/index.js` keeps working.
 
 ## 2026-11-01
 

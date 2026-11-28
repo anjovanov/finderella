@@ -88,6 +88,12 @@
 						Offline · last seen {device.lastSeenAt ? formatRelative(device.lastSeenAt) : 'never'}
 					</span>
 				{/if}
+				{#if device.managed}
+					<span aria-hidden="true">·</span>
+					<Badge variant="outline" title="This server starts and stops this gateway itself">
+						Runs on this server
+					</Badge>
+				{/if}
 				{#if device.gatewayVersion}
 					<span aria-hidden="true">·</span>
 					<Badge variant="outline" class="tabular-nums">v{device.gatewayVersion}</Badge>

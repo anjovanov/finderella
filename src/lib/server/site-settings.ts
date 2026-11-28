@@ -26,6 +26,7 @@ export type SiteSettings = Pick<
 	| 'bodyFont'
 	| 'headingFont'
 	| 'defaultLanguage'
+	| 'setupCompletedAt'
 	| 'updatedAt'
 >;
 type SiteSettingsPatch = Partial<
@@ -48,6 +49,7 @@ type SiteSettingsPatch = Partial<
 		| 'bodyFont'
 		| 'headingFont'
 		| 'defaultLanguage'
+		| 'setupCompletedAt'
 	>
 >;
 
@@ -163,4 +165,23 @@ export async function registrationStatus(): Promise<RegistrationStatus> {
 
 export async function registrationOpen(): Promise<boolean> {
 	return (await registrationStatus()).open;
+}
+
+// Accounts never go back to zero (the last admin can't be removed), so one sighting is enough.
+let sawUsers = false;
+
+/**
+ * Where the first-run wizard (/setup) stands. Read on every request while the
+ * wizard is pending; afterwards it costs only the cached settings read.
+ */
+export async function setupStatus(): Promise<{ pending: boolean; hasUsers: boolean }> {
+	const pending = (await getSiteSettings()).setupCompletedAt === null;
+	if (!pending) return { pending: false, hasUsers: true };
+	if (!sawUsers) sawUsers = (await countUsers()) > 0;
+	return { pending: true, hasUsers: sawUsers };
+}
+
+/** The wizard was finished or skipped: it never shows again. */
+export async function completeSetup(): Promise<void> {
+	await updateSiteSettings({ setupCompletedAt: new Date() });
 }

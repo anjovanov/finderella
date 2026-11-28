@@ -57,10 +57,13 @@ docker compose up -d   # hub on :3000 + PostgreSQL; migrations run on start
 ```sh
 tar xzf finderella-hub-<version>.tar.gz && cd finderella-hub-<version>
 npm ci --omit=dev
-cp .env.example .env       # set DATABASE_URL, ORIGIN, BETTER_AUTH_SECRET
-npm run db:migrate:deploy
 npm start                  # serves the app + storage-gateway WebSocket on :3000
 ```
+
+The first start has no configuration, so it serves a setup page instead: open the address
+it prints, enter the code from the terminal, and it checks PostgreSQL, writes `.env`,
+creates the tables and starts the hub. (To configure by hand instead: `cp .env.example
+.env`, fill it in, `npm run db:migrate:deploy`, `npm start`.)
 
 **From source:**
 
@@ -77,24 +80,29 @@ Put a TLS reverse proxy in front (nginx/Caddy) and make sure WebSocket upgrades
 are forwarded on `/gateway/ws` and `/ws/together` (nginx: `proxy_set_header Upgrade $http_upgrade;
 proxy_set_header Connection "upgrade";`).
 
-Open the site, create the first account, and you're in.
+Open the site. A new hub shows a short setup wizard: it checks the address and WebSocket
+forwarding, creates the administrator account and connects your media.
 
 ## Adding your media
 
-Install the storage gateway (`finderella-storage-gateway`, the media agent) on
-each device that holds media — see
-**[docs/gateway-install.md](docs/gateway-install.md)** for the full guide. Short
-version:
+The setup wizard and **Admin → Devices → Pair a device** cover both cases:
+
+- **Media on the hub's own machine:** choose **On this server** (wizard) or **Run it on
+  this server** (pairing dialog). The hub runs the bundled storage gateway itself; nothing
+  to install. On Docker, set `MEDIA_DIR` in `.env` first.
+- **Media on another device:** name the device, and the hub shows one line to run there
+  (Linux/macOS, Windows or Docker) with its address and a pairing code filled in. It
+  installs the storage gateway (`finderella-storage-gateway`, the media agent), pairs it
+  and keeps it running. Node.js 22+ is needed on that device.
 
 ```sh
-npm install -g https://github.com/anjovanov/finderella/releases/latest/download/finderella-storage-gateway.tgz
-finderella-storage-gateway pair --hub https://your-hub-domain --code <code from Settings → Devices>
-finderella-storage-gateway connect
+curl -fsSL https://github.com/anjovanov/finderella/releases/latest/download/install-gateway.sh \
+  | sh -s -- --hub https://your-hub-domain --code <code>
 ```
 
-Then add library folders on the devices page; scans run automatically. Media on
-the hub's own machine needs no separate install: the hub tarball and the Docker
-image include the gateway.
+Then add library folders; scans run automatically. See
+**[docs/gateway-install.md](docs/gateway-install.md)** for Windows, Docker, installing by
+hand and troubleshooting.
 
 ## Development
 

@@ -4,6 +4,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { env } from '$env/dynamic/private';
 import { TOGETHER_CLOSE, type TogetherServerMessage } from '$lib/data/together';
 import { log } from '$lib/server/log';
+import { acceptProbe, isProbe } from '$lib/server/ws-probe';
 import { parseClientMessage } from './messages';
 import type { Connection } from './room';
 import { togetherRooms } from './rooms';
@@ -25,6 +26,11 @@ export function handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer
 		if (!originAllowed(req)) {
 			log.warn({ origin: req.headers.origin }, 'rejected watch-party upgrade: foreign origin');
 			refuse(socket, '403 Forbidden');
+			return;
+		}
+		// The setup wizard asking "do upgrades reach the hub?" (see ws-probe.ts).
+		if (isProbe(req)) {
+			acceptProbe(req, socket, head);
 			return;
 		}
 		const url = new URL(req.url ?? '/', 'http://localhost');

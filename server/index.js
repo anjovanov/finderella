@@ -7,13 +7,41 @@
  * SvelteKit bundle (src/lib/server/gateways/ws.ts, src/lib/server/together/ws.ts)
  * and is exposed on globalThis by the `init` hook in src/hooks.server.ts.
  *
- * Run after `npm run build`:  node --env-file=.env server/index.js
+ * Run after `npm run build`:  node server/index.js   (npm start)
+ *
+ * Configuration comes from the environment, or from `.env` beside this folder
+ * (FINDERELLA_ENV_FILE points elsewhere). When what the hub can't start without
+ * is missing, the pre-boot setup page (server/setup) runs first on the same
+ * port: it writes that file and creates the tables, then the hub starts here.
  */
 import http from 'node:http';
-import { handler } from '../build/handler.js';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { missingConfig } from './setup/core.js';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+// The bundle finds what ships beside it (the storage gateway) from here, whatever the working directory.
+process.env.FINDERELLA_ROOT ??= root;
+
+const envFile = process.env.FINDERELLA_ENV_FILE ?? join(root, '.env');
+try {
+	// Never overrides what the environment already sets (Docker, systemd, --env-file).
+	process.loadEnvFile(envFile);
+} catch (err) {
+	if (/** @type {NodeJS.ErrnoException} */ (err).code !== 'ENOENT') throw err;
+}
 
 const port = Number(process.env.PORT ?? 3000);
 const host = process.env.HOST ?? '0.0.0.0';
+
+if (missingConfig(process.env).length > 0) {
+	const { runSetup } = await import('./setup/index.js');
+	await runSetup({ port, host, envFile });
+	console.log('finderella: configuration written; starting the hub');
+}
+
+// Imported only now: the bundle reads its configuration while it loads.
+const { handler } = await import('../build/handler.js');
 
 const server = http.createServer(handler);
 
@@ -42,3 +70,18 @@ server.on('upgrade', (req, socket, head) => {
 server.listen(port, host, () => {
 	console.log(`finderella hub listening on http://${host}:${port}`);
 });
+
+// Stop what the hub started (its own storage gateway and that gateway's ffmpegs)
+// before exiting; a second signal exits at once.
+let shuttingDown = false;
+for (const signal of ['SIGINT', 'SIGTERM']) {
+	process.on(signal, () => {
+		if (shuttingDown) process.exit(1);
+		shuttingDown = true;
+		const shutdown = globalThis.__finderellaShutdown;
+		const stopped = typeof shutdown === 'function' ? shutdown() : undefined;
+		Promise.resolve(stopped)
+			.catch(() => {})
+			.finally(() => process.exit(0));
+	});
+}
