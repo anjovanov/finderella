@@ -355,7 +355,7 @@ domain, the device keeps trying the old one and shows as offline. Tell it the ne
 on the device:
 
 ```sh
-finderella-storage-gateway set-hub https://new-hub-domain
+finderella-storage-gateway change-hub-url https://new-hub-domain
 ```
 
 - **No new pairing code.** The device keeps its pairing, its name and its libraries; only
@@ -368,7 +368,7 @@ finderella-storage-gateway set-hub https://new-hub-domain
   connect, within about half a minute when the old address no longer works. Nothing has
   to be restarted. If the old address still works, it stays on it until its next
   reconnect; restart it to switch at once.
-- Docker: `docker exec finderella-gateway node packages/storage-gateway/dist/cli.js set-hub https://new-hub-domain`.
+- Docker: `docker exec finderella-gateway node packages/storage-gateway/dist/cli.js change-hub-url https://new-hub-domain`.
 - A gateway started with `--hub` or `FINDERELLA_HUB` uses that address: change it there.
 - The hub's own gateway ("Runs on this server") connects on the machine itself and needs
   nothing.
@@ -459,7 +459,7 @@ The variables below act on a single device.
 | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `401` on connect (it keeps retrying)                   | The hub doesn't know this device's token: a stale pairing, or the hub is using another database. Generate a new code and re-`pair`. A device that was revoked stops by itself instead (see _Revoking a device_).                                                                                    |
 | Pairs fine but never connects (hub behind nginx/Caddy) | The reverse proxy must forward WebSocket upgrades on `/gateway/ws` (nginx: `proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade";`). Pairing is plain HTTPS, so it can succeed while WS is broken.                                                                         |
-| Offline since the hub got a new domain                 | The device still dials the old address (`socket error: getaddrinfo ENOTFOUND …` or `ECONNREFUSED` in its log). Run `finderella-storage-gateway set-hub https://new-hub-domain` on it (see _The hub moved to a new address_). No new pairing code is needed.                                         |
+| Offline since the hub got a new domain                 | The device still dials the old address (`socket error: getaddrinfo ENOTFOUND …` or `ECONNREFUSED` in its log). Run `finderella-storage-gateway change-hub-url https://new-hub-domain` on it (see _The hub moved to a new address_). No new pairing code is needed.                                  |
 | `disconnected (4000 superseded)` again and again       | The same pairing is running somewhere else and the two keep replacing each other: the `config.json` was copied to another machine, or another account on this one runs it. Stop one, and pair every machine with its own code. (On one machine and account, a second `connect` is refused instead.) |
 | "Add library" disabled                                 | The device is offline (or the page is stale — refresh).                                                                                                                                                                                                                                             |
 | Titles missing codec/duration; transcoding refused     | The library was scanned without ffprobe — check `connect` startup output, then Rescan.                                                                                                                                                                                                              |

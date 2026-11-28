@@ -116,7 +116,7 @@ program
 	});
 
 program
-	.command('set-hub')
+	.command('change-hub-url')
 	.description("Use the hub's new address after it moved (the pairing stays as it is)")
 	.argument('<url>', "the hub's new base URL (e.g. https://stream.example.com)")
 	.option('--no-check', 'save the address without testing that a hub answers there')
@@ -247,7 +247,7 @@ program
 			void transfer.run().finally(() => transfers.delete(requestId));
 		};
 
-		// The saved address may change while this runs (`set-hub`, after the hub moved):
+		// The saved address may change while this runs (`change-hub-url`, after the hub moved):
 		// ask again before every attempt, so a gateway stuck retrying the old address
 		// moves by itself. Not when the address came from --hub or the environment.
 		const followSaved = opts.hub === undefined && process.env.FINDERELLA_HUB === undefined;

@@ -8,7 +8,7 @@
 
 **A device can follow the hub to a new address** (no schema change, gateway only).
 
-- **`finderella-storage-gateway set-hub <url>`** changes the hub address a paired device uses. Before, a hub that moved to another domain left every device dialling the old one, and the only fixes were editing its `config.json` by hand or pairing it again (which adds a second device and loses the libraries). The pairing, the name and the libraries stay; no new code is needed.
+- **`finderella-storage-gateway change-hub-url <url>`** changes the hub address a paired device uses. Before, a hub that moved to another domain left every device dialling the old one, and the only fixes were editing its `config.json` by hand or pairing it again (which adds a second device and loses the libraries). The pairing, the name and the libraries stay; no new code is needed.
 - It checks first that a Finderella hub answers at the new address and changes nothing if none does. `--no-check` skips that.
 - A running gateway picks the new address up at its next connection attempt, so a device that is stuck retrying the old address comes back within about half a minute without a restart.
 

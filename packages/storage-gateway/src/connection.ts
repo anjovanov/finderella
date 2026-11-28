@@ -18,7 +18,7 @@ const BACKOFF_MIN_MS = 1_000;
 const BACKOFF_MAX_MS = 30_000;
 
 export interface ConnectionOptions {
-	/** A function is asked before every attempt, so a changed address (`set-hub`) is picked up. */
+	/** A function is asked before every attempt, so a changed address (`change-hub-url`) is picked up. */
 	hubUrl: string | (() => string);
 	token: string;
 	capabilities?: GatewayCapabilities;
