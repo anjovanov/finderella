@@ -11,6 +11,7 @@ import { normalizeSpec } from './markers/spec.js';
 import { isInside, resolveInRoot } from './paths.js';
 import { detectTools, ffmpegPath, hwAccel } from './probe.js';
 import { runScan } from './scanner.js';
+import { alreadyRunningLines, claimInstance } from './single-instance.js';
 import { StreamTransfer } from './stream-transfer.js';
 import {
 	closeSubtitleExtractions,
@@ -27,6 +28,8 @@ const SUBTITLE_EXTENSION_SET = new Set<string>(SUBTITLE_EXTENSIONS);
 const TRICKPLAY_SHEET_WAIT_MS = 20_000;
 /** Shutdown waits this long for ffmpeg children to die and scratch folders to go. */
 const SHUTDOWN_GRACE_MS = 5_000;
+/** A service that found the gateway already running looks again this often. */
+const INSTANCE_RETRY_MS = 5_000;
 
 /**
  * Write a downloaded subtitle beside its video. Only subtitle extensions,
@@ -134,6 +137,35 @@ program
 			);
 			process.exitCode = 1;
 			return;
+		}
+
+		// One gateway per pairing on this machine (see single-instance.ts). Not for the
+		// hub's own gateway: the hub runs exactly one, with a new token every start.
+		if (process.env.FINDERELLA_MANAGED !== '1') {
+			const service = process.env.FINDERELLA_SERVICE === '1';
+			let claim = await claimInstance(token, { service });
+			if (!claim.held && !service) {
+				for (const line of alreadyRunningLines(claim.running)) console.error(line);
+				process.exitCode = 1;
+				return;
+			}
+			if (!claim.held) {
+				// Someone runs it by hand for now. Exiting would leave the device offline
+				// once they stop (a clean exit) or restart us in a loop (a failure): wait.
+				const pid = claim.running.pid === null ? '' : ` (pid ${claim.running.pid})`;
+				log(`this device's gateway is already running${pid}; waiting for it to stop`);
+				while (!claim.held) {
+					await new Promise((resolve) => setTimeout(resolve, INSTANCE_RETRY_MS));
+					claim = await claimInstance(token, { service });
+				}
+				log('it stopped; starting');
+			}
+			if (claim.unchecked) {
+				log(
+					`could not check whether this device's gateway is already running (${claim.unchecked}); starting anyway`
+				);
+			}
+			process.once('exit', claim.release);
 		}
 
 		const tools = await detectTools();

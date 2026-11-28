@@ -6,6 +6,13 @@
 
 - **A paired device gets the name you typed on the hub.** The name entered in **Admin → Devices → Pair a device** was replaced by the gateway's `--name` whenever the pair command passed one, as the install guide suggested. The hub's name is now the only one, and the gateway's `pair` command no longer has a `--name` option (a gateway that still sends a name pairs fine; the name is ignored). Rename a device on the Devices page.
 
+**One gateway per pairing on a device** (no schema change).
+
+- **Starting a device's gateway a second time is refused.** Running `finderella-storage-gateway connect` while the same pairing was already running (typically the service the installer set up) started a second copy. The hub keeps one connection per device, so the two threw each other out about once a second for as long as both ran, and the device flickered on the Devices page. Now the second one stops at once and says that the gateway is already running, as a service or elsewhere, and where its log is.
+- A service that finds the gateway already running by hand waits and takes over when that one stops.
+- The installer no longer ends its pairing step with "start serving with: `finderella-storage-gateway connect`": its service has already started it.
+- This covers one device. The same pairing copied to a second machine still makes the two take turns (`disconnected (4000 superseded)`): pair each machine with its own code.
+
 **Revoking a device stops its gateway** (migration `0037_revoked_gateway_token`).
 
 - **Revoke device** used to cut the device off while its gateway kept running and retrying forever. Now the gateway is told that it was revoked: it stops what it was serving, deletes its pairing file and exits. A device that is offline at that moment is told the next time it tries to connect (the hub remembers revoked devices for a year).
