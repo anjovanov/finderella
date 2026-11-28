@@ -33,6 +33,12 @@ export type InstanceClaim =
 	| { held: false; running: RunningGateway };
 
 const ASK_TIMEOUT_MS = 1_000;
+/**
+ * A socket path must fit `sockaddr_un.sun_path`: 104 bytes on macOS, 108 on Linux,
+ * with the terminator. Checked here because Node 22 doesn't refuse a longer one, it
+ * silently binds a cut-off name (in some parent folder, shared by every token).
+ */
+const MAX_SOCKET_PATH_BYTES = 100;
 
 export function instanceSocketPath(
 	token: string,
@@ -115,6 +121,9 @@ export async function claimInstance(
 		unchecked: (err as NodeJS.ErrnoException)?.code ?? String(err)
 	});
 	const windows = process.platform === 'win32';
+	if (!windows && Buffer.byteLength(path) > MAX_SOCKET_PATH_BYTES) {
+		return unguarded('the socket path is too long');
+	}
 
 	// Twice: the second try follows the removal of a leftover socket file.
 	for (let attempt = 0; attempt < 2; attempt++) {

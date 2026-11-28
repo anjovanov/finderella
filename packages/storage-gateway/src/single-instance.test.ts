@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
 	alreadyRunningLines,
@@ -39,7 +39,8 @@ describe('instanceSocketPath', () => {
 		const a = instanceSocketPath('token-a', 'linux', '/cfg');
 		expect(a).toBe(instanceSocketPath('token-a', 'linux', '/cfg'));
 		expect(a).not.toBe(instanceSocketPath('token-b', 'linux', '/cfg'));
-		expect(a).toMatch(/^\/cfg\/running-[0-9a-f]{16}\.sock$/);
+		// Joined with the host's separator, whatever platform is asked for.
+		expect(a).toMatch(/^[\\/]cfg[\\/]running-[0-9a-f]{16}\.sock$/);
 	});
 
 	it('never contains the token', () => {
@@ -124,6 +125,8 @@ describe('claimInstance', () => {
 		const long = await claim(join(path, '..', `${'x'.repeat(150)}.sock`));
 		expect(long.held).toBe(true);
 		expect(long.held && long.unchecked).toBeTruthy();
+		// Node 22 would have bound a cut-off name here instead of refusing.
+		expect(readdirSync(dirname(path))).toEqual(['running.sock']);
 	});
 });
 
