@@ -84,15 +84,15 @@ program
 
 program
 	.command('pair')
-	.description('Pair this device with a Finderella hub using a claim code from /settings/devices')
+	.description('Pair this device with a Finderella hub using a claim code from /admin/devices')
 	.requiredOption('--hub <url>', 'hub base URL (e.g. https://stream.example.com)')
 	.requiredOption('--code <code>', 'pairing code shown in the Finderella UI')
-	.option('--name <name>', 'name for this device')
-	.action(async (opts: { hub: string; code: string; name?: string }) => {
+	.action(async (opts: { hub: string; code: string }) => {
+		// The device's name is the one entered on the hub when the code was generated.
 		const res = await fetch(new URL('/api/gateway/pair', opts.hub), {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ code: opts.code, name: opts.name })
+			body: JSON.stringify({ code: opts.code })
 		});
 		if (!res.ok) {
 			const detail = await res.text().catch(() => '');

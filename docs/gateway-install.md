@@ -55,7 +55,7 @@ the hub's folder instead of the global command. They are the same file; the
 `finderella-storage-gateway` bin is a symlink to `dist/cli.js`.
 
 ```sh
-node packages/storage-gateway/dist/cli.js pair --hub http://localhost:3000 --code ABCD1234 --name "This server"
+node packages/storage-gateway/dist/cli.js pair --hub http://localhost:3000 --code ABCD1234
 node packages/storage-gateway/dist/cli.js connect
 ```
 
@@ -72,7 +72,7 @@ the folder that holds your media (mounted at `/media` in the container), generat
 pairing code (step 2), then:
 
 ```sh
-docker compose run --rm gateway pair --hub http://hub:3000 --code ABCD1234 --name "This server"
+docker compose run --rm gateway pair --hub http://hub:3000 --code ABCD1234
 docker compose --profile local-gateway up -d
 ```
 
@@ -87,7 +87,8 @@ system ffmpeg (see [Hardware acceleration](#hardware-acceleration-gpu)).
 
 In the Finderella web UI, open **Admin → Devices** (`/admin/devices`, administrators only),
 enter a device name, and click **Generate code**. Codes are single-use and
-expire after 10 minutes.
+expire after 10 minutes. The name you enter here is the device's name (the
+gateway has no option for it); rename it later on the same page.
 
 ## 3. Pair (device, one-time)
 

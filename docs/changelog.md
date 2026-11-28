@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-28
+
+**Device pairing** (no schema change).
+
+- **A paired device gets the name you typed on the hub.** The name entered in **Admin → Devices → Pair a device** was replaced by the gateway's `--name` whenever the pair command passed one, as the install guide suggested. The hub's name is now the only one, and the gateway's `pair` command no longer has a `--name` option (a gateway that still sends a name pairs fine; the name is ignored). Rename a device on the Devices page.
+- **The pairing dialog shows the commands as `node packages/storage-gateway/dist/cli.js pair …` / `… connect`**, run from the Finderella folder, instead of the global `finderella-storage-gateway` command.
+
 ## 2026-11-01
 
 **Better Auth 1.7.14** (migration `0035_account_drop_issuer`: drops `account.issuer` and its unique index).

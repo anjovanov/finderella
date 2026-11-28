@@ -12,7 +12,7 @@
 # Media on this same machine: the `gateway` service runs the bundled storage gateway.
 # Set MEDIA_DIR in `.env` to the folder that holds your media, then pair and start it:
 #
-#   docker compose run --rm gateway pair --hub http://hub:3000 --code <code> --name "This server"
+#   docker compose run --rm gateway pair --hub http://hub:3000 --code <code>
 #   docker compose --profile local-gateway up -d
 #
 # Library paths on the Devices page are then container paths, e.g. /media/Movies.

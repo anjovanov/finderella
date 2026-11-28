@@ -7,16 +7,16 @@ import { gateway, gatewayPairingCode } from '$lib/server/db/schema';
 import { recordDeviceEvent } from '$lib/server/gateways/events';
 import { log } from '$lib/server/log';
 
+// Older gateways also send a `name`; zod drops it. The device is named on the hub.
 const PairRequest = z.object({
-	code: z.string().min(4).max(32),
-	name: z.string().min(1).max(64).optional()
+	code: z.string().min(4).max(32)
 });
 
 /**
- * Gateway pairing (public route — the gateway has no session). The user generates
- * a short-lived claim code in /admin/devices; the gateway presents it once
- * and receives its long-lived bearer token. Only the sha256 of the token is
- * stored.
+ * Gateway pairing (public route — the gateway has no session). The user names
+ * the device and generates a short-lived claim code in /admin/devices; the
+ * gateway presents it once and receives its long-lived bearer token. Only the
+ * sha256 of the token is stored.
  */
 export const POST: RequestHandler = async ({ request }) => {
 	let body: unknown;
@@ -26,7 +26,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		error(400, 'invalid JSON body');
 	}
 	const parsed = PairRequest.safeParse(body);
-	if (!parsed.success) error(400, 'expected { code, name? }');
+	if (!parsed.success) error(400, 'expected { code }');
 
 	const code = parsed.data.code.trim().toUpperCase();
 	const row = await db.query.gatewayPairingCode.findFirst({
@@ -43,7 +43,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	const [created] = await db
 		.insert(gateway)
 		.values({
-			name: parsed.data.name ?? row.gatewayName,
+			name: row.gatewayName,
 			tokenHash,
 			pairedByUserId: row.createdByUserId
 		})

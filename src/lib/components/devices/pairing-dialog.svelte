@@ -43,10 +43,14 @@
 		return s >= 60 ? `${Math.ceil(s / 60)} min` : `${s} s`;
 	});
 
+	// Written out in full: wuchale extracts a template that starts with an expression,
+	// and a command must never be translated.
 	const pairCommand = $derived(
-		issued ? `finderella-storage-gateway pair --hub ${page.url.origin} --code ${issued.code}` : ''
+		issued
+			? `node packages/storage-gateway/dist/cli.js pair --hub ${page.url.origin} --code ${issued.code}`
+			: ''
 	);
-	const connectCommand = 'finderella-storage-gateway connect';
+	const connectCommand = 'node packages/storage-gateway/dist/cli.js connect';
 
 	// Tick the countdown, and refresh the page data every few seconds so a device that
 	// claims the code shows up here (and in the list behind the dialog) on its own.
