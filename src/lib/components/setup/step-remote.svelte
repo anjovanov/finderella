@@ -8,12 +8,14 @@
 	import type { Device } from '$lib/components/devices/types';
 	import { PairingFlow } from '$lib/pairing-flow.svelte';
 	import DeviceStatus from './device-status.svelte';
+	import StepBack from './step-back.svelte';
 
 	let {
 		devices,
 		pendingCodes,
 		hubUrl,
-		nextHref
+		nextHref,
+		backHref
 	}: {
 		/** Devices paired so far, other than the server's own gateway. */
 		devices: Device[];
@@ -21,6 +23,8 @@
 		/** The server's address as the devices will reach it. */
 		hubUrl: string;
 		nextHref: string;
+		/** Where "Back" leads; null = no way back from here. */
+		backHref: string | null;
 	} = $props();
 
 	const flow = new PairingFlow(() => pendingCodes);
@@ -72,6 +76,7 @@
 		{/if}
 	</Card.Content>
 	<Card.Footer class="justify-end gap-2">
+		<StepBack href={backHref} />
 		<!-- eslint-disable svelte/no-navigation-without-resolve -- built with resolve() by the page -->
 		{#if !flow.issued}
 			<Button href={nextHref} variant="ghost">{devices.length > 0 ? 'Continue' : 'Skip'}</Button>

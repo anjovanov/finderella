@@ -113,6 +113,18 @@ export function nextSetupStep(step: SetupStep, media: MediaChoice | null): Setup
 	return steps[Math.min(index + 1, steps.length - 1)] ?? 'done';
 }
 
+/**
+ * The step "Back" leads to, or null where there is nothing to go back to: the
+ * first step, and the first step after the account was created (an account
+ * can't be un-created by going back).
+ */
+export function previousSetupStep(step: SetupStep, media: MediaChoice | null): SetupStep | null {
+	if (step === 'checks' || step === 'basics') return null;
+	const steps = setupSteps(media);
+	const index = steps.indexOf(step);
+	return index > 0 ? steps[index - 1] : null;
+}
+
 /** `/setup?step=…&media=…` (the caller resolves the base path). */
 export function setupQuery(step: SetupStep, media: MediaChoice | null): string {
 	const params = new URLSearchParams({ step });

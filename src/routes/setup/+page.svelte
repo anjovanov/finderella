@@ -16,6 +16,7 @@
 	import StepRemote from '$lib/components/setup/step-remote.svelte';
 	import {
 		nextSetupStep,
+		previousSetupStep,
 		setupQuery,
 		setupSteps,
 		type MediaChoice,
@@ -32,6 +33,10 @@
 		return resolve('/setup') + setupQuery(target, media);
 	}
 	const nextHref = $derived(href(nextSetupStep(step, data.media)));
+	const backHref = $derived.by(() => {
+		const previous = previousSetupStep(step, data.media);
+		return previous ? href(previous) : null;
+	});
 
 	const localDevice = $derived(wizard?.devices.find((device) => device.managed) ?? null);
 	const remoteDevices = $derived(wizard?.devices.filter((device) => !device.managed) ?? []);
@@ -62,7 +67,7 @@
 		{#if step === 'checks'}
 			<StepChecks configuredOrigin={data.configuredOrigin} nextHref={href('account')} />
 		{:else if step === 'account'}
-			<StepAccount {form} />
+			<StepAccount {form} {backHref} />
 		{:else if wizard}
 			{#if step === 'basics'}
 				<StepBasics
@@ -79,6 +84,7 @@
 						remote: href('remote', 'remote'),
 						both: href('local', 'both')
 					}}
+					{backHref}
 				/>
 			{:else if step === 'local'}
 				<StepLocal
@@ -86,6 +92,7 @@
 					device={localDevice}
 					{form}
 					{nextHref}
+					{backHref}
 				/>
 			{:else if step === 'remote'}
 				<StepRemote
@@ -93,11 +100,18 @@
 					pendingCodes={wizard.pendingCodes}
 					hubUrl={page.url.origin}
 					{nextHref}
+					{backHref}
 				/>
 			{:else if step === 'libraries'}
-				<StepLibraries devices={wizard.devices} docker={wizard.docker} {form} {nextHref} />
+				<StepLibraries
+					devices={wizard.devices}
+					docker={wizard.docker}
+					{form}
+					{nextHref}
+					{backHref}
+				/>
 			{:else}
-				<StepDone devices={wizard.devices} />
+				<StepDone devices={wizard.devices} {backHref} />
 			{/if}
 		{/if}
 	</div>

@@ -8,15 +8,19 @@
 	} from '@hugeicons/core-free-icons';
 	import * as Card from '$lib/components/ui/card';
 	import { branding } from '$lib/branding';
+	import StepBack from './step-back.svelte';
 
 	let {
 		localAvailable,
-		hrefs
+		hrefs,
+		backHref
 	}: {
 		/** This install can run the gateway on the server's own machine. */
 		localAvailable: boolean;
 		/** Where each answer leads (built with resolve()). */
 		hrefs: { local: string; remote: string; both: string };
+		/** Where "Back" leads; null = no way back from here. */
+		backHref: string | null;
 	} = $props();
 </script>
 
@@ -78,4 +82,7 @@
 			</p>
 		{/if}
 	</Card.Content>
+	<Card.Footer>
+		<StepBack href={backHref} />
+	</Card.Footer>
 </Card.Root>

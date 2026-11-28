@@ -1928,6 +1928,7 @@ msgid "Skip credits"
 msgstr "Skip credits"
 
 #: src/lib/components/media/watch-player.svelte
+#: src/lib/components/setup/step-back.svelte
 msgid "Back"
 msgstr "Back"
 

@@ -6,18 +6,22 @@
 	import type { Device } from '$lib/components/devices/types';
 	import plural from '$lib/plural';
 	import LibraryForm from './library-form.svelte';
+	import StepBack from './step-back.svelte';
 
 	let {
 		devices,
 		docker,
 		form,
-		nextHref
+		nextHref,
+		backHref
 	}: {
 		devices: Device[];
 		/** The server runs in a container: its own folders are container paths. */
 		docker: boolean;
 		form: { libraryError?: string; gatewayId?: string; rootPath?: string } | null;
 		nextHref: string;
+		/** Where "Back" leads; null = no way back from here. */
+		backHref: string | null;
 	} = $props();
 
 	const libraryCount = $derived(devices.reduce((n, device) => n + device.libraries.length, 0));
@@ -100,7 +104,8 @@
 			</p>
 		{/each}
 	</Card.Content>
-	<Card.Footer class="justify-end">
+	<Card.Footer class="justify-end gap-2">
+		<StepBack href={backHref} />
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built with resolve() by the page -->
 		<Button href={nextHref}>{libraryCount > 0 ? 'Continue' : 'Skip'}</Button>
 	</Card.Footer>

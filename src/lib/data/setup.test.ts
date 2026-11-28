@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	nextSetupStep,
 	parseMediaChoice,
+	previousSetupStep,
 	resolveSetupStep,
 	setupGate,
 	setupQuery,
@@ -82,6 +83,22 @@ describe('setup steps', () => {
 		expect(nextSetupStep('local', 'both')).toBe('remote');
 		expect(nextSetupStep('local', 'local')).toBe('libraries');
 		expect(nextSetupStep('done', 'both')).toBe('done');
+	});
+
+	it('goes back along the same path', () => {
+		expect(previousSetupStep('account', null)).toBe('checks');
+		expect(previousSetupStep('media', null)).toBe('basics');
+		expect(previousSetupStep('local', 'both')).toBe('media');
+		expect(previousSetupStep('remote', 'both')).toBe('local');
+		expect(previousSetupStep('remote', 'remote')).toBe('media');
+		expect(previousSetupStep('libraries', 'local')).toBe('local');
+		expect(previousSetupStep('libraries', 'remote')).toBe('remote');
+		expect(previousSetupStep('done', 'both')).toBe('libraries');
+	});
+
+	it('has no way back from the first step, or to before the account existed', () => {
+		expect(previousSetupStep('checks', null)).toBeNull();
+		expect(previousSetupStep('basics', null)).toBeNull();
 	});
 
 	it('shows only the checks and the account form before the first account', () => {

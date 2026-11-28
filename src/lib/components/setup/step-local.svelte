@@ -9,12 +9,14 @@
 	import { Input } from '$lib/components/ui/input';
 	import type { Device } from '$lib/components/devices/types';
 	import DeviceStatus from './device-status.svelte';
+	import StepBack from './step-back.svelte';
 
 	let {
 		available,
 		device,
 		form,
-		nextHref
+		nextHref,
+		backHref
 	}: {
 		/** This install can run the gateway on the server's own machine. */
 		available: boolean;
@@ -22,6 +24,8 @@
 		device: Device | null;
 		form: { message?: string } | null;
 		nextHref: string;
+		/** Where "Back" leads; null = no way back from here. */
+		backHref: string | null;
 	} = $props();
 
 	let starting = $state(false);
@@ -87,6 +91,7 @@
 		{/if}
 	</Card.Content>
 	<Card.Footer class="justify-end gap-2">
+		<StepBack href={backHref} />
 		<!-- eslint-disable svelte/no-navigation-without-resolve -- built with resolve() by the page -->
 		{#if device || !available}
 			<Button href={nextHref}>Continue</Button>

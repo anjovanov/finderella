@@ -5,8 +5,16 @@
 	import * as Field from '$lib/components/ui/field';
 	import { Input } from '$lib/components/ui/input';
 	import PasswordInput from '$lib/components/password-input.svelte';
+	import StepBack from './step-back.svelte';
 
-	let { form }: { form: { message?: string; email?: string } | null } = $props();
+	let {
+		form,
+		backHref
+	}: {
+		form: { message?: string; email?: string } | null;
+		/** Where "Back" leads; null = no way back from here. */
+		backHref: string | null;
+	} = $props();
 
 	let submitting = $state(false);
 </script>
@@ -65,7 +73,8 @@
 			</Field.Group>
 		</form>
 	</Card.Content>
-	<Card.Footer class="justify-end">
+	<Card.Footer class="justify-end gap-2">
+		<StepBack href={backHref} />
 		<Button type="submit" form="setup-account" disabled={submitting}>
 			{submitting ? 'Creating account…' : 'Create account'}
 		</Button>

@@ -5,8 +5,16 @@
 	import { branding } from '$lib/branding';
 	import type { Device } from '$lib/components/devices/types';
 	import plural from '$lib/plural';
+	import StepBack from './step-back.svelte';
 
-	let { devices }: { devices: Device[] } = $props();
+	let {
+		devices,
+		backHref
+	}: {
+		devices: Device[];
+		/** Where "Back" leads; null = no way back from here. */
+		backHref: string | null;
+	} = $props();
 
 	const libraryCount = $derived(devices.reduce((n, device) => n + device.libraries.length, 0));
 	let finishing = $state(false);
@@ -34,7 +42,8 @@
 			at the top right.
 		</p>
 	</Card.Content>
-	<Card.Footer class="justify-end">
+	<Card.Footer class="justify-end gap-2">
+		<StepBack href={backHref} />
 		<form
 			method="POST"
 			action="?/finish"
