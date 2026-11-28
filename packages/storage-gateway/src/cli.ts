@@ -104,7 +104,11 @@ program
 		saveConfig({ hubUrl: opts.hub, token: data.token, gatewayId: data.gatewayId, name: data.name });
 		log(`paired as "${data.name}" (${data.gatewayId})`);
 		log(`token saved to ${configPath()}`);
-		log(`start serving with: finderella-storage-gateway connect`);
+		// The installers start it themselves (as a service) and say so; a second `connect`
+		// with the same pairing would only fight that service for the connection.
+		if (process.env.FINDERELLA_INSTALLER !== '1') {
+			log(`start serving with: finderella-storage-gateway connect`);
+		}
 	});
 
 program

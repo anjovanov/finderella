@@ -182,7 +182,8 @@ install_package() {
 
 pair() {
 	say "Pairing with $hub"
-	node "$cli" pair --hub "$hub" --code "$code" </dev/null ||
+	# FINDERELLA_INSTALLER: this script says how the gateway is started, not `pair`.
+	FINDERELLA_INSTALLER=1 node "$cli" pair --hub "$hub" --code "$code" </dev/null ||
 		die "pairing failed. The gateway is installed; get a new code and run: $bin_dir/$NAME pair --hub $hub --code <code>"
 }
 

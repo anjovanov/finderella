@@ -194,7 +194,11 @@ function Install-Gateway {
 	# --- Pair ---
 	if ($Hub) {
 		Say "Pairing with $Hub"
-		& $NodeExe $Cli pair --hub $Hub --code $Code
+		# FINDERELLA_INSTALLER: this script says how the gateway is started, not `pair`.
+		# Removed again right away: the one-liner runs in the caller's own session.
+		$env:FINDERELLA_INSTALLER = '1'
+		try { & $NodeExe $Cli pair --hub $Hub --code $Code }
+		finally { Remove-Item Env:FINDERELLA_INSTALLER -ErrorAction SilentlyContinue }
 		if ($LASTEXITCODE -ne 0) {
 			Fail "pairing failed. The gateway is installed; get a new code and run: $Name pair --hub $Hub --code <code>"
 		}
