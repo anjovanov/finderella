@@ -70,9 +70,8 @@ creates the tables and starts the hub. (To configure by hand instead: `cp .env.e
 ```sh
 git clone <this repo> && cd finderella
 npm ci                 # with the development packages: the build needs them
-DATABASE_URL=postgres://build@localhost/build
-BETTER_AUTH_SECRET=build-time-placeholder-never-used-at-runtime
-npm run build
+DATABASE_URL=postgres://build@localhost/build BETTER_AUTH_SECRET=build-time-placeholder-never-used-at-runtime npm run build
+npm run build --workspace @finderella/storage-gateway   # for media on this machine ("On this server")
 npm start
 ```
 

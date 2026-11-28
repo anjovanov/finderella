@@ -38,6 +38,7 @@ if (!existsSync(join(root, 'build', 'handler.js'))) {
 			'',
 			'    npm ci',
 			'    DATABASE_URL=postgres://build@localhost/build BETTER_AUTH_SECRET=build-time-placeholder-never-used-at-runtime npm run build',
+			'    npm run build --workspace @finderella/storage-gateway',
 			'    npm start',
 			''
 		].join('\n')
