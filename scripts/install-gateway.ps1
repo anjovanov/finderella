@@ -196,7 +196,10 @@ function Install-Gateway {
 	try {
 		$logFile = Join-Path $Prefix 'gateway.log'
 		# Through a hidden PowerShell so no console window stays open; quotes doubled for its parser.
-		$command = "& '{0}' '{1}' connect *> '{2}'" -f $NodeExe.Replace("'", "''"), $Cli.Replace("'", "''"), $logFile.Replace("'", "''")
+		# FINDERELLA_SERVICE makes "nothing to do" (revoked on the hub, or not paired) a clean
+		# exit; the gateway's exit code is passed on, so only a failure makes the task restart.
+		# Single-quoted on purpose: $env and $LASTEXITCODE belong to the task's shell, not this one.
+		$command = '$env:FINDERELLA_SERVICE = ''1''; & ''{0}'' ''{1}'' connect *> ''{2}''; exit $LASTEXITCODE' -f $NodeExe.Replace("'", "''"), $Cli.Replace("'", "''"), $logFile.Replace("'", "''")
 		$action = New-ScheduledTaskAction -Execute 'powershell.exe' `
 			-Argument "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command `"$command`""
 		$user = [Security.Principal.WindowsIdentity]::GetCurrent().Name

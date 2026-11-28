@@ -235,7 +235,9 @@ Wants=network-online.target
 [Service]
 User=YOUR_USER
 ExecStart=/usr/bin/env finderella-storage-gateway connect
-Restart=always
+# A device revoked on the hub exits cleanly and stays stopped (see "Revoking a device").
+Environment=FINDERELLA_SERVICE=1
+Restart=on-failure
 RestartSec=5
 
 [Install]
@@ -271,8 +273,15 @@ Save as `~/Library/LaunchAgents/com.finderella.storage-gateway.plist`
 		<string>/opt/homebrew/lib/node_modules/@finderella/storage-gateway/dist/cli.js</string>
 		<string>connect</string>
 	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>FINDERELLA_SERVICE</key><string>1</string>
+	</dict>
 	<key>RunAtLoad</key><true/>
-	<key>KeepAlive</key><true/>
+	<key>KeepAlive</key>
+	<dict>
+		<key>SuccessfulExit</key><false/>
+	</dict>
 	<key>StandardOutPath</key><string>/tmp/finderella-storage-gateway.log</string>
 	<key>StandardErrorPath</key><string>/tmp/finderella-storage-gateway.log</string>
 </dict>
@@ -308,6 +317,34 @@ that will run the gateway. To keep it running, either:
 Mapped network drives (`Z:`) don't exist for services and scheduled tasks
 that run without you logged on. Use the UNC path (`\\nas\media\Movies`) as
 the library path instead.
+
+## Revoking a device
+
+**Admin → Devices → ⋮ → Revoke device** removes the device, its libraries and its files
+from the hub's catalog, and tells its gateway that the pairing is over:
+
+- A gateway that is **online** is told at once. One that is **offline** is told the next
+  time it tries to connect (the hub remembers revoked devices for a year).
+- The gateway then stops whatever it was serving, deletes its pairing
+  (`~/.config/finderella-storage-gateway/config.json`) and exits. It logs
+  `this device was revoked on the hub`.
+- Installed with the installer, its service stays stopped: nothing restarts it, also after
+  a reboot. Run the installer with `--uninstall` to remove the files and the service, and
+  delete `~/.cache/finderella-storage-gateway` for the caches. Nothing else on the device
+  is touched; your media never is.
+- To use the device again, pair it with a new code (the same installer line does it).
+
+What it can't do:
+
+- **Docker:** the container exits, and `--restart unless-stopped` starts it again; without
+  a pairing it stops right away, about once a minute. Remove it with
+  `docker rm -f finderella-gateway`.
+- **A service you wrote yourself** restarts the gateway unless it has
+  `Environment=FINDERELLA_SERVICE=1` and `Restart=on-failure` (see the unit below).
+- **A gateway older than this feature** ignores the revoke: it is cut off, but keeps
+  running and retrying until you stop it.
+- The gateway the hub runs itself ("Runs on this server") has no pairing file; revoking
+  it simply stops it.
 
 ## Updating
 
@@ -391,7 +428,7 @@ The variables below act on a single device.
 
 | Symptom                                                | Cause / fix                                                                                                                                                                                                                               |
 | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `401` on connect                                       | Device was revoked, or stale token — generate a new code and re-`pair`.                                                                                                                                                                   |
+| `401` on connect (it keeps retrying)                   | The hub doesn't know this device's token: a stale pairing, or the hub is using another database. Generate a new code and re-`pair`. A device that was revoked stops by itself instead (see _Revoking a device_).                          |
 | Pairs fine but never connects (hub behind nginx/Caddy) | The reverse proxy must forward WebSocket upgrades on `/gateway/ws` (nginx: `proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade";`). Pairing is plain HTTPS, so it can succeed while WS is broken.               |
 | "Add library" disabled                                 | The device is offline (or the page is stale — refresh).                                                                                                                                                                                   |
 | Titles missing codec/duration; transcoding refused     | The library was scanned without ffprobe — check `connect` startup output, then Rescan.                                                                                                                                                    |
@@ -406,7 +443,8 @@ The variables below act on a single device.
 ## Security notes
 
 - The gateway holds a single bearer token, revocable any time from
-  **Settings → Devices** (Revoke disconnects the device immediately).
+  **Admin → Devices** (Revoke disconnects the device immediately, and its gateway
+  deletes the token and stops).
 - All traffic rides one outbound TLS WebSocket to your hub. The gateway never
   listens on any port.
 - File access is restricted to the library roots you configure; range and

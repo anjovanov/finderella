@@ -16,6 +16,17 @@ import { LibraryKind, ProbedFile } from './media.js';
 
 export const PROTOCOL_VERSION = 1;
 
+/**
+ * How a hub tells a gateway that its device was revoked (Admin → Devices). Not
+ * messages, so nothing here needs a capability flag: a live socket is closed
+ * with this code, and a later handshake with the revoked token is refused with
+ * `403` and this response header. A gateway that understands either stops and
+ * forgets its pairing; an older one sees a dropped connection and keeps retrying,
+ * as before.
+ */
+export const GATEWAY_CLOSE_REVOKED = 4003;
+export const GATEWAY_REVOKED_HEADER = 'x-finderella-revoked';
+
 const base = z.object({
 	id: z.number().int().nonnegative()
 });

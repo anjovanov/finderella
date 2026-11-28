@@ -6,6 +6,14 @@
 
 - **A paired device gets the name you typed on the hub.** The name entered in **Admin → Devices → Pair a device** was replaced by the gateway's `--name` whenever the pair command passed one, as the install guide suggested. The hub's name is now the only one, and the gateway's `pair` command no longer has a `--name` option (a gateway that still sends a name pairs fine; the name is ignored). Rename a device on the Devices page.
 
+**Revoking a device stops its gateway** (migration `0037_revoked_gateway_token`).
+
+- **Revoke device** used to cut the device off while its gateway kept running and retrying forever. Now the gateway is told that it was revoked: it stops what it was serving, deletes its pairing file and exits. A device that is offline at that moment is told the next time it tries to connect (the hub remembers revoked devices for a year).
+- **It stays stopped.** Gateways installed with the installer run as a service that restarts them only after a failure, so a revoked one is not started again, also after a reboot. A service you wrote yourself needs `Environment=FINDERELLA_SERVICE=1` and `Restart=on-failure` for the same (see the install guide). In Docker the container keeps being restarted about once a minute until you remove it.
+- Nothing else on the device is deleted: the installed files, the caches and your media stay. The installer's `--uninstall` removes the files and the service.
+- A hub that merely doesn't recognise a device (HTTP 401, for example while it points at another database) does not make the gateway forget its pairing; it keeps retrying and says why once.
+- Devices need the new gateway for this. An older one is still cut off, but keeps running until you stop it.
+
 **Guided setup** (migration `0036_setup_wizard`: `gateway.managed`, `site_settings.setup_completed_at`).
 
 - **A hub installed without Docker sets itself up in the browser.** Unpack the release, run `npm ci --omit=dev` and `npm start`, and open the address it prints. A setup page asks for the code shown in the terminal, checks Node.js and PostgreSQL (with a plain explanation when the database can't be reached, doesn't exist or can't be written to, and the commands that create one), takes the site address, writes `.env`, creates the tables and starts the server. No more `cp .env.example .env` and `db:migrate:deploy` by hand. Docker installs skip this: the compose file already supplies everything.

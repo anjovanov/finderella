@@ -5,6 +5,7 @@ import { and, asc, eq, like } from 'drizzle-orm';
 import { WebSocketServer, type WebSocket } from 'ws';
 import {
 	DEFAULT_LIMITS,
+	GATEWAY_REVOKED_HEADER,
 	PROTOCOL_VERSION,
 	parseGatewayMessage,
 	type GatewayMessage
@@ -12,6 +13,7 @@ import {
 import { dev } from '$app/environment';
 import { env } from '$env/dynamic/private';
 import { acceptProbe, isProbe } from '$lib/server/ws-probe';
+import { isRevokedToken } from './revoked';
 import { db } from '$lib/server/db';
 import { gateway, library, user } from '$lib/server/db/schema';
 import { ADMIN_ROLE } from '$lib/auth-roles';
@@ -50,11 +52,20 @@ export async function handleUpgrade(
 			acceptProbe(req, socket, head);
 			return;
 		}
-		const row = await authenticate(bearerToken(req.headers.authorization));
+		const token = bearerToken(req.headers.authorization);
+		const row = await authenticate(token);
 		if (!row) {
+			// A device revoked while it was offline learns it here; its gateway then
+			// stops and forgets the pairing instead of retrying forever.
+			if (token && (await isRevokedToken(token))) {
+				log.info('refused a gateway whose device was revoked');
+				socket.end(
+					`HTTP/1.1 403 Forbidden\r\n${GATEWAY_REVOKED_HEADER}: 1\r\nConnection: close\r\n\r\n`
+				);
+				return;
+			}
 			log.warn('rejected gateway upgrade: bad or missing token');
-			socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
-			socket.destroy();
+			socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
 			return;
 		}
 		wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws, row));

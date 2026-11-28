@@ -1,5 +1,7 @@
 import WebSocket from 'ws';
 import {
+	GATEWAY_CLOSE_REVOKED,
+	GATEWAY_REVOKED_HEADER,
 	PROTOCOL_VERSION,
 	createIdAllocator,
 	parseHubMessage,
@@ -23,6 +25,11 @@ export interface ConnectionOptions {
 	onMessage?: (message: HubMessage, conn: GatewayConnection) => void;
 	/** Called when the socket drops (before any reconnect) — abort in-flight work here. */
 	onDisconnect?: () => void;
+	/**
+	 * The hub said this device was revoked. The connection has stopped for good
+	 * (no reconnect); the caller forgets the pairing and exits.
+	 */
+	onRevoked?: () => void;
 }
 
 /**
@@ -30,6 +37,12 @@ export interface ConnectionOptions {
  * via bearer token on the upgrade request, sends `hello`, heartbeats with
  * `ping`/`pong`, and reconnects with capped exponential backoff (plus jitter)
  * forever. Later phases hang scan/transfer/transcode handling off `onMessage`.
+ *
+ * One thing ends the retrying: the hub saying the device was revoked, either by
+ * closing a live socket with GATEWAY_CLOSE_REVOKED or by refusing the handshake
+ * with 403 + GATEWAY_REVOKED_HEADER (revoked while this gateway was offline).
+ * A plain 401 does not: a hub pointed at the wrong database for a moment must
+ * not make every device throw its pairing away.
  */
 export class GatewayConnection {
 	#opts: ConnectionOptions;
@@ -42,6 +55,8 @@ export class GatewayConnection {
 	#closed = false;
 	#limits: HubLimits | null = null;
 	#gatewayId: string | null = null;
+	#revoked = false;
+	#warnedUnauthorized = false;
 
 	constructor(opts: ConnectionOptions) {
 		this.#opts = opts;
@@ -105,6 +120,23 @@ export class GatewayConnection {
 			});
 		});
 
+		// The hub answered the handshake with a plain HTTP status. With this listener
+		// attached, ws leaves ending the attempt to us: terminate() makes it emit
+		// 'error' and 'close', which drives the retry (or the revoked path) below.
+		socket.on('unexpected-response', (_req, res) => {
+			if (res.statusCode === 403 && res.headers[GATEWAY_REVOKED_HEADER]) {
+				this.#revoked = true;
+			} else if (res.statusCode === 401 && !this.#warnedUnauthorized) {
+				this.#warnedUnauthorized = true;
+				this.#log(
+					'the hub does not recognise this device (HTTP 401). If it was revoked, pair it again; still retrying in case the hub comes back.'
+				);
+			} else if (res.statusCode !== 401) {
+				this.#log(`the hub refused the connection (HTTP ${res.statusCode})`);
+			}
+			socket.terminate();
+		});
+
 		socket.on('message', (data, isBinary) => {
 			if (isBinary) return; // no hub→gateway binary frames defined yet
 			const parsed = parseHubMessage(data.toString());
@@ -120,6 +152,14 @@ export class GatewayConnection {
 			this.#socket = null;
 			this.#gatewayId = null;
 			this.#opts.onDisconnect?.();
+			if (code === GATEWAY_CLOSE_REVOKED) this.#revoked = true;
+			if (this.#revoked) {
+				// For good: never dial again with a token the hub has thrown away.
+				const first = !this.#closed;
+				this.#closed = true;
+				if (first) this.#opts.onRevoked?.();
+				return;
+			}
 			if (this.#closed) return;
 			const delay = this.#backoffMs + Math.floor(Math.random() * 1_000);
 			this.#log(
@@ -130,6 +170,10 @@ export class GatewayConnection {
 		});
 
 		socket.on('error', (err) => {
+			// A refused handshake was already reported by 'unexpected-response'.
+			if (socket.readyState === WebSocket.CLOSING && /before the connection/.test(err.message)) {
+				return;
+			}
 			this.#log(`socket error: ${err.message}`);
 			// 'close' follows and drives the reconnect.
 		});

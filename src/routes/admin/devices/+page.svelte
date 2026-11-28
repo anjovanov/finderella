@@ -317,8 +317,9 @@
 			<AlertDialog.Header>
 				<AlertDialog.Title>Revoke {revoke.target.name}?</AlertDialog.Title>
 				<AlertDialog.Description>
-					It disconnects now and has to be paired again to come back. Its libraries and files are
-					removed from this server; nothing is deleted on the device.
+					Its libraries and files are removed from this server. The gateway on the device stops and
+					forgets this server, right away or the next time it connects; your media and everything
+					else on the device stay as they are. Pair it again to bring it back.
 				</AlertDialog.Description>
 			</AlertDialog.Header>
 			{#if revoke.error}<p class="text-sm text-destructive">{revoke.error}</p>{/if}

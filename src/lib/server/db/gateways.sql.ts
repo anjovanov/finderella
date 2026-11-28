@@ -72,6 +72,17 @@ export const gateway = pgTable('gateway', {
 	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 });
 
+/**
+ * Token hashes of revoked devices. The device's `gateway` row is gone, so this
+ * is how a gateway that was offline when it was revoked is told so when it next
+ * tries to connect (403 + header, $lib/server/gateways/revoked), instead of
+ * retrying forever against a plain 401.
+ */
+export const revokedGatewayToken = pgTable('revoked_gateway_token', {
+	tokenHash: text('token_hash').primaryKey(),
+	revokedAt: timestamp('revoked_at', { withTimezone: true }).notNull().defaultNow()
+});
+
 export const gatewayPairingCode = pgTable('gateway_pairing_code', {
 	id: uuid('id').primaryKey().defaultRandom(),
 	code: text('code').notNull().unique(),

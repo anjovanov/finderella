@@ -18,11 +18,12 @@ import {
 	stopTrickplayBulk,
 	trickplayBulkStatus
 } from '$lib/server/trickplay/bulk';
-import { LibraryKind } from '@finderella/protocol';
+import { GATEWAY_CLOSE_REVOKED, LibraryKind } from '@finderella/protocol';
 import { addLibraryErrorMessage } from '$lib/data/library-path';
 import { listDevices } from '$lib/server/gateways/devices';
 import { addLibrary } from '$lib/server/gateways/libraries';
 import { createPairingCode, pendingPairingCodes } from '$lib/server/gateways/pairing';
+import { rememberRevokedToken } from '$lib/server/gateways/revoked';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ url }) => {
@@ -184,7 +185,7 @@ export const actions: Actions = {
 		const gatewayId = formData.get('gatewayId')?.toString() ?? '';
 		if (!gatewayId) return fail(400, { message: 'Missing gateway' });
 		const target = await db.query.gateway.findFirst({
-			columns: { name: true, managed: true },
+			columns: { name: true, managed: true, tokenHash: true },
 			with: { libraries: { columns: { id: true } } },
 			where: eq(gateway.id, gatewayId)
 		});
@@ -192,9 +193,13 @@ export const actions: Actions = {
 		// The hub's own gateway is a child process: stop it (and its ffmpegs), or the
 		// supervisor would start it again with a token for a row that is gone.
 		if (target.managed) await stopLocalGateway();
-		// Close the live connection first so the gateway can't keep serving.
+		// Remembered so a gateway that is offline right now is told "revoked" when it
+		// next connects. Not for the hub's own gateway: its token changes at every start.
+		else await rememberRevokedToken(target.tokenHash);
+		// Close the live connection first so the gateway can't keep serving; the close
+		// code tells it to stop for good and forget its pairing.
 		const connected = registry.get(gatewayId);
-		connected?.socket.close(4003, 'revoked');
+		connected?.socket.close(GATEWAY_CLOSE_REVOKED, 'revoked');
 		// Cascades libraries and media files; catalog entries remain until the
 		// next prune (end of any scan, or "Remove titles without files").
 		// The code it paired with would otherwise lose its claim (the FK sets null) and pair

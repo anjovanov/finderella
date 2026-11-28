@@ -4,7 +4,7 @@ import { dirname, extname, isAbsolute } from 'node:path';
 import { Command } from 'commander';
 import { DEFAULT_LIMITS, MAX_SUBTITLE_PUT_BYTES, SUBTITLE_EXTENSIONS } from '@finderella/protocol';
 import { GatewayConnection } from './connection.js';
-import { configPath, loadConfig, saveConfig } from './config.js';
+import { configPath, forgetPairing, loadConfig, saveConfig } from './config.js';
 import { FileTransfer, type Transfer } from './file-reader.js';
 import { MarkersQueue } from './markers/queue.js';
 import { normalizeSpec } from './markers/spec.js';
@@ -118,6 +118,13 @@ program
 		const token =
 			opts.token ?? process.env.FINDERELLA_TOKEN ?? process.env.GATEWAY_DEV_TOKEN ?? saved?.token;
 		if (!hubUrl || !token) {
+			// Under a service manager (the installers set this), "nothing to do" must
+			// be a clean exit, or the service would be restarted in a loop: a device
+			// that was revoked has no pairing left the next time the machine boots.
+			if (process.env.FINDERELLA_SERVICE === '1') {
+				log('not paired with a hub; nothing to do. Pair it, then start the service again.');
+				return;
+			}
 			console.error(
 				`Missing hub URL or token. Pair first (finderella-storage-gateway pair --hub <url> --code <code>), pass --hub/--token, or set FINDERELLA_HUB/FINDERELLA_TOKEN. Config: ${configPath()}`
 			);
@@ -428,7 +435,15 @@ program
 						break;
 				}
 			},
-			onDisconnect: () => void stopAll()
+			onDisconnect: () => void stopAll(),
+			// Revoked on the hub (Admin → Devices): this pairing is over. Forget it and
+			// stop for good, with a clean exit so a service manager leaves it stopped.
+			onRevoked: () => {
+				log('this device was revoked on the hub');
+				if (forgetPairing(token)) log(`removed its pairing (${configPath()})`);
+				log('to use it again, pair it with a new code from the hub');
+				shutdown('revoked');
+			}
 		});
 
 		/** Abort everything tied to the hub connection; resolves once every transcode's ffmpeg is gone. */
@@ -455,7 +470,7 @@ program
 		// Children don't die with us everywhere (Windows, pm2, nohup): kill every
 		// ffmpeg before exiting, so none keeps transcoding into the scratch folder.
 		let shuttingDown = false;
-		const shutdown = (signal: NodeJS.Signals) => {
+		const shutdown = (signal: NodeJS.Signals | 'revoked') => {
 			if (shuttingDown) {
 				log(`${signal} again; exiting now`);
 				process.exit(1);

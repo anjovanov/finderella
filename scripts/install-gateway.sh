@@ -235,7 +235,10 @@ install_systemd() {
 		if [ -n "${XDG_CACHE_HOME:-}" ]; then
 			printf 'Environment="XDG_CACHE_HOME=%s"\n' "$XDG_CACHE_HOME"
 		fi
-		printf 'Restart=always\nRestartSec=5\n\n[Install]\nWantedBy=default.target\n'
+		# FINDERELLA_SERVICE: "nothing to do" (revoked on the hub, or not paired) is a
+		# clean exit, and on-failure then leaves the service stopped instead of looping.
+		printf 'Environment=FINDERELLA_SERVICE=1\n'
+		printf 'Restart=on-failure\nRestartSec=5\n\n[Install]\nWantedBy=default.target\n'
 	} >"$unit"
 	systemctl --user daemon-reload
 	systemctl --user enable "$NAME.service" >/dev/null 2>&1
@@ -278,8 +281,15 @@ install_launchd() {
 		<string>$(xml_escape "$cli")</string>
 		<string>connect</string>
 	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>FINDERELLA_SERVICE</key><string>1</string>
+	</dict>
 	<key>RunAtLoad</key><true/>
-	<key>KeepAlive</key><true/>
+	<key>KeepAlive</key>
+	<dict>
+		<key>SuccessfulExit</key><false/>
+	</dict>
 	<key>StandardOutPath</key><string>$(xml_escape "$logfile")</string>
 	<key>StandardErrorPath</key><string>$(xml_escape "$logfile")</string>
 </dict>

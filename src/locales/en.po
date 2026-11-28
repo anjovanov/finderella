@@ -2424,10 +2424,6 @@ msgid "Revoke {0}?"
 msgstr "Revoke {0}?"
 
 #: src/routes/admin/devices/+page.svelte
-msgid "It disconnects now and has to be paired again to come back. Its libraries and files are removed from this server; nothing is deleted on the device."
-msgstr "It disconnects now and has to be paired again to come back. Its libraries and files are removed from this server; nothing is deleted on the device."
-
-#: src/routes/admin/devices/+page.svelte
 msgid "Revoke device"
 msgstr "Revoke device"
 
@@ -5366,3 +5362,7 @@ msgid "# folder added. Its titles show up on the home page as the scan finds the
 msgid_plural "# folders added. Their titles show up on the home page as the scans find them."
 msgstr[0] "# folder added. Its titles show up on the home page as the scan finds them."
 msgstr[1] "# folders added. Their titles show up on the home page as the scans find them."
+
+#: src/routes/admin/devices/+page.svelte
+msgid "Its libraries and files are removed from this server. The gateway on the device stops and forgets this server, right away or the next time it connects; your media and everything else on the device stay as they are. Pair it again to bring it back."
+msgstr "Its libraries and files are removed from this server. The gateway on the device stops and forgets this server, right away or the next time it connects; your media and everything else on the device stay as they are. Pair it again to bring it back."
