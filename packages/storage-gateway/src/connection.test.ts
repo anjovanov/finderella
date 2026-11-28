@@ -62,7 +62,7 @@ describe('GatewayConnection and a revoked device', () => {
 		cleanup = [];
 	});
 
-	function connect(hubUrl: string) {
+	function connect(hubUrl: string | (() => string)) {
 		const seen = { revoked: 0, disconnects: 0, log: [] as string[] };
 		const connection = new GatewayConnection({
 			hubUrl,
@@ -115,6 +115,19 @@ describe('GatewayConnection and a revoked device', () => {
 
 		expect(await until(() => hub.attempts() >= 2, 4000)).toBe(true);
 		expect(seen.revoked).toBe(0);
+	}, 10_000);
+
+	it('asks for the hub address again before every attempt', async () => {
+		const old = await fakeHub(() => ({ status: 502 }));
+		const moved = await fakeHub(() => ({ accept: true }));
+		cleanup.push(old.close, moved.close);
+		let address = old.url;
+		connect(() => address);
+
+		expect(await until(() => old.attempts() === 1, 3000)).toBe(true);
+		address = moved.url;
+		expect(await until(() => moved.attempts() === 1, 4000)).toBe(true);
+		expect(old.attempts()).toBe(1);
 	}, 10_000);
 
 	it('keeps retrying after a 403 that is not a revoke', async () => {

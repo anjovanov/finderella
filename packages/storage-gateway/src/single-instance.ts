@@ -109,6 +109,18 @@ function ask(path: string): Promise<RunningGateway | null> {
 	});
 }
 
+/**
+ * Who runs this pairing's gateway on this machine right now, or null. Only asks:
+ * it claims nothing and leaves a leftover socket file where it is.
+ */
+export async function runningInstance(
+	token: string,
+	path: string = instanceSocketPath(token)
+): Promise<RunningGateway | null> {
+	if (process.platform !== 'win32' && Buffer.byteLength(path) > MAX_SOCKET_PATH_BYTES) return null;
+	return ask(path);
+}
+
 export async function claimInstance(
 	token: string,
 	opts: { path?: string; service?: boolean } = {}

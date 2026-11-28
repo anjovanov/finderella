@@ -8,6 +8,7 @@ import {
 	alreadyRunningLines,
 	claimInstance,
 	instanceSocketPath,
+	runningInstance,
 	type InstanceClaim
 } from './single-instance.js';
 
@@ -127,6 +128,26 @@ describe('claimInstance', () => {
 		expect(long.held && long.unchecked).toBeTruthy();
 		// Node 22 would have bound a cut-off name here instead of refusing.
 		expect(readdirSync(dirname(path))).toEqual(['running.sock']);
+	});
+});
+
+describe('runningInstance', () => {
+	it('is null when nothing runs', async () => {
+		expect(await runningInstance('token', scratchPath())).toBeNull();
+	});
+
+	it('names the gateway that holds the claim, without taking it', async () => {
+		const path = scratchPath();
+		await claim(path, true);
+		expect(await runningInstance('token', path)).toEqual({ pid: process.pid, service: true });
+		expect((await claim(path)).held).toBe(false);
+	});
+
+	it.skipIf(windows)('leaves a leftover file alone', async () => {
+		const path = scratchPath();
+		writeFileSync(path, 'not a socket');
+		expect(await runningInstance('token', path)).toBeNull();
+		expect(existsSync(path)).toBe(true);
 	});
 });
 

@@ -6,12 +6,13 @@ import { DEFAULT_LIMITS, MAX_SUBTITLE_PUT_BYTES, SUBTITLE_EXTENSIONS } from '@fi
 import { GatewayConnection } from './connection.js';
 import { configPath, forgetPairing, loadConfig, saveConfig } from './config.js';
 import { FileTransfer, type Transfer } from './file-reader.js';
+import { normalizeHubUrl, probeHub } from './hub-url.js';
 import { MarkersQueue } from './markers/queue.js';
 import { normalizeSpec } from './markers/spec.js';
 import { isInside, resolveInRoot } from './paths.js';
 import { detectTools, ffmpegPath, hwAccel } from './probe.js';
 import { runScan } from './scanner.js';
-import { alreadyRunningLines, claimInstance } from './single-instance.js';
+import { alreadyRunningLines, claimInstance, runningInstance } from './single-instance.js';
 import { StreamTransfer } from './stream-transfer.js';
 import {
 	closeSubtitleExtractions,
@@ -115,6 +116,54 @@ program
 	});
 
 program
+	.command('set-hub')
+	.description("Use the hub's new address after it moved (the pairing stays as it is)")
+	.argument('<url>', "the hub's new base URL (e.g. https://stream.example.com)")
+	.option('--no-check', 'save the address without testing that a hub answers there')
+	.action(async (input: string, opts: { check: boolean }) => {
+		const saved = loadConfig();
+		if (!saved?.token) {
+			console.error(
+				'This device is not paired, so there is no hub address to change. Pair it: finderella-storage-gateway pair --hub <url> --code <code>'
+			);
+			process.exitCode = 1;
+			return;
+		}
+		const hubUrl = normalizeHubUrl(input);
+		if (!hubUrl) {
+			console.error(
+				`Not a hub address: ${input}. Give the full address, such as https://stream.example.com`
+			);
+			process.exitCode = 1;
+			return;
+		}
+		if (normalizeHubUrl(saved.hubUrl) === hubUrl) {
+			log(`already using ${hubUrl}; nothing changed`);
+			return;
+		}
+		if (opts.check) {
+			const probe = await probeHub(hubUrl);
+			if (!probe.ok) {
+				console.error(`No Finderella hub answered at ${hubUrl}: ${probe.reason}.`);
+				console.error('Nothing was changed. Check the address, or save it anyway with --no-check.');
+				process.exitCode = 1;
+				return;
+			}
+		}
+		saveConfig({ ...saved, hubUrl });
+		log(`hub address changed from ${saved.hubUrl} to ${hubUrl}`);
+		const running = await runningInstance(saved.token);
+		if (running) {
+			const pid = running.pid === null ? '' : ` (pid ${running.pid})`;
+			log(
+				`the running gateway${pid} uses it the next time it reconnects; restart it to switch right away`
+			);
+		} else {
+			log('the gateway uses it the next time it starts');
+		}
+	});
+
+program
 	.command('connect')
 	.description('Connect to the Finderella hub and stay online')
 	.option('--hub <url>', 'hub base URL (defaults to saved config)')
@@ -198,8 +247,25 @@ program
 			void transfer.run().finally(() => transfers.delete(requestId));
 		};
 
+		// The saved address may change while this runs (`set-hub`, after the hub moved):
+		// ask again before every attempt, so a gateway stuck retrying the old address
+		// moves by itself. Not when the address came from --hub or the environment.
+		const followSaved = opts.hub === undefined && process.env.FINDERELLA_HUB === undefined;
+		let currentHubUrl = hubUrl;
+		const resolveHubUrl = (): string => {
+			if (!followSaved) return currentHubUrl;
+			const now = loadConfig();
+			// Only this pairing's address, and only one a connection can be made to.
+			if (now?.token !== token || !normalizeHubUrl(now.hubUrl)) return currentHubUrl;
+			if (now.hubUrl !== currentHubUrl) {
+				log(`the saved hub address changed to ${now.hubUrl}`);
+				currentHubUrl = now.hubUrl;
+			}
+			return currentHubUrl;
+		};
+
 		const connection = new GatewayConnection({
-			hubUrl,
+			hubUrl: resolveHubUrl,
 			token,
 			capabilities: tools.capabilities,
 			log,

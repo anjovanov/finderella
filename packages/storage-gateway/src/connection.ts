@@ -9,6 +9,7 @@ import {
 	type HubLimits,
 	type HubMessage
 } from '@finderella/protocol';
+import { gatewayWsUrl } from './hub-url.js';
 import { GATEWAY_VERSION } from './version.js';
 
 const HEARTBEAT_INTERVAL_MS = 15_000;
@@ -17,7 +18,8 @@ const BACKOFF_MIN_MS = 1_000;
 const BACKOFF_MAX_MS = 30_000;
 
 export interface ConnectionOptions {
-	hubUrl: string;
+	/** A function is asked before every attempt, so a changed address (`set-hub`) is picked up. */
+	hubUrl: string | (() => string);
 	token: string;
 	capabilities?: GatewayCapabilities;
 	log?: (message: string) => void;
@@ -94,11 +96,8 @@ export class GatewayConnection {
 	}
 
 	#wsUrl(): string {
-		const url = new URL(this.#opts.hubUrl);
-		url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-		url.pathname = '/gateway/ws';
-		url.search = '';
-		return url.toString();
+		const { hubUrl } = this.#opts;
+		return gatewayWsUrl(typeof hubUrl === 'function' ? hubUrl() : hubUrl);
 	}
 
 	#connect(): void {

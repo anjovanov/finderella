@@ -6,6 +6,12 @@
 
 - **A paired device gets the name you typed on the hub.** The name entered in **Admin → Devices → Pair a device** was replaced by the gateway's `--name` whenever the pair command passed one, as the install guide suggested. The hub's name is now the only one, and the gateway's `pair` command no longer has a `--name` option (a gateway that still sends a name pairs fine; the name is ignored). Rename a device on the Devices page.
 
+**A device can follow the hub to a new address** (no schema change, gateway only).
+
+- **`finderella-storage-gateway set-hub <url>`** changes the hub address a paired device uses. Before, a hub that moved to another domain left every device dialling the old one, and the only fixes were editing its `config.json` by hand or pairing it again (which adds a second device and loses the libraries). The pairing, the name and the libraries stay; no new code is needed.
+- It checks first that a Finderella hub answers at the new address and changes nothing if none does. `--no-check` skips that.
+- A running gateway picks the new address up at its next connection attempt, so a device that is stuck retrying the old address comes back within about half a minute without a restart.
+
 **One gateway per pairing on a device** (no schema change).
 
 - **Starting a device's gateway a second time is refused.** Running `finderella-storage-gateway connect` while the same pairing was already running (typically the service the installer set up) started a second copy. The hub keeps one connection per device, so the two threw each other out about once a second for as long as both ran, and the device flickered on the Devices page. Now the second one stops at once and says that the gateway is already running, as a service or elsewhere, and where its log is.
