@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-29
+
+**Dependency audit** (no schema change, no change to the running app).
+
+- `npm audit` went from 16 entries (2 critical, 1 high, 7 moderate, 6 low) to 7 (1 high, 6 low). The cleared ones were all development tooling: Vitest 3 → 5 (its `tinypool` and `@vitest/mocker`), the old esbuild that `drizzle-kit` installs but never loads (now forced to a current one with an `overrides` entry in `package.json`), and the `@tailwindcss/typography` plugin, which was removed because nothing used its `prose` classes.
+- The 7 that remain all come from SvelteKit 2 and are only fixed in SvelteKit 3; the 2.x line got no backports. None of them applies to this app: they need remote functions, prerendered pages or catch-all routes, and Finderella has none of those. They stay in the report until the hub moves to SvelteKit 3.
+
 ## 2026-11-28
 
 **Device pairing** (no schema change).

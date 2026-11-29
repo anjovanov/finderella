@@ -20,7 +20,6 @@
 
 @custom-variant dark (&:is(.dark *));
 @plugin '@tailwindcss/forms';
-@plugin '@tailwindcss/typography';
 
 :root {
 	/* Light theme: the dark palette's teal/slate family on a near-white page.
