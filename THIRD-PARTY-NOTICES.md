@@ -37,14 +37,14 @@ doesn't link to them.
 The hub's built app (`build/`, in the hub tarball and the Docker image) includes these
 libraries and assets that aren't MIT-licensed:
 
-| Component                                                   | Use                                                         | License                                                                           |
-| ----------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| [Mediabunny](https://github.com/Vanilagy/mediabunny)        | Browser remux (MKV to fragmented MP4)                       | MPL-2.0                                                                           |
-| [`@mediabunny/ac3`](https://github.com/Vanilagy/mediabunny) | AC-3 / E-AC-3 decoding during remux                         | MPL-2.0; contains a WebAssembly build of FFmpeg's AC-3 coders (LGPL-2.1-or-later) |
-| [hls.js](https://github.com/video-dev/hls.js)               | HLS playback                                                | Apache-2.0                                                                        |
-| [Video.js](https://github.com/videojs/v10) (`@videojs/*`)   | Player elements                                             | Apache-2.0                                                                        |
-| [Fontsource](https://fontsource.org) variable fonts         | Branding fonts (Inter, Cinzel, DM Sans, Figtree and others) | SIL Open Font License 1.1                                                         |
-| [Simple Icons](https://simpleicons.org)                     | Brand logos                                                 | CC0-1.0                                                                           |
+| Component                                                      | Use                                                         | License                                                                           |
+| -------------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| [Mediabunny](https://github.com/Vanilagy/mediabunny)           | Browser remux (MKV to fragmented MP4)                       | MPL-2.0                                                                           |
+| [`@mediabunny/ac3`](https://github.com/Vanilagy/mediabunny)    | AC-3 / E-AC-3 decoding during remux                         | MPL-2.0; contains a WebAssembly build of FFmpeg's AC-3 coders (LGPL-2.1-or-later) |
+| [hls.js](https://github.com/video-dev/hls.js)                  | HLS playback                                                | Apache-2.0                                                                        |
+| [Video.js](https://github.com/videojs/video.js) (`@videojs/*`) | Player elements                                             | Apache-2.0                                                                        |
+| [Fontsource](https://fontsource.org) variable fonts            | Branding fonts (Inter, Cinzel, DM Sans, Figtree and others) | SIL Open Font License 1.1                                                         |
+| [Simple Icons](https://simpleicons.org)                        | Brand logos                                                 | CC0-1.0                                                                           |
 
 They are used unmodified from npm; their source is at the linked repositories. Every
 other runtime dependency is under MIT, ISC, BSD or Apache-2.0 terms. Each npm package's

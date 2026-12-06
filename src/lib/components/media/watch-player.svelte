@@ -1,4 +1,7 @@
 <script lang="ts">
+	// `video/player` registers <video-player> (the store), `video/ui` the container
+	// and the media-* controls. Both are needed: neither registers the other's elements.
+	import '@videojs/html/video/player';
 	import '@videojs/html/video/ui';
 	import { untrack } from 'svelte';
 	import { releaseDownmix, setMonoDownmix } from '$lib/audio-downmix';
@@ -500,8 +503,9 @@
 		if (similar?.length && similarHref) similarOpen = true;
 	}
 
-	// Episodes panel (series) / "More like this" (movies). While open, player
-	// chrome is pinned visible even when the library marks the controls idle.
+	// Episodes panel (series) / "More like this" (movies). While one is open, player
+	// chrome is pinned visible: <media-controls visibility="always"> for the control
+	// bar, `chromeVisible` for the top bar and the cursor.
 	let episodesOpen = $state(false);
 	let similarOpen = $state(false);
 	let qualityOpen = $state(false);
@@ -705,8 +709,8 @@
 		return () => document.removeEventListener('pointerdown', onPointerDown, true);
 	});
 
-	// Seek against the media element directly — media-seek-button reads the store's
-	// currentTime snapshot, which is stale (0) in this beta and seeks to the wrong spot.
+	// Seek against the media element directly: the ±10 s buttons and the arrow keys
+	// share this, clamped to the duration.
 	function seekBy(seconds: number) {
 		if (!videoEl) return;
 		const max = Number.isFinite(videoEl.duration) ? videoEl.duration : Infinity;
@@ -940,7 +944,6 @@
 		// `dark`: the player keeps its dark chrome in the light theme too.
 		'player-root dark fixed inset-0 z-50 flex flex-col bg-black',
 		!chromeVisible && 'cursor-none',
-		menuOpen && 'menu-open',
 		isFullscreen && 'is-fullscreen'
 	]}
 	style={cueStyle(subtitleSettings)}
@@ -1062,7 +1065,13 @@
 					<HugeiconsIcon icon={Loading03Icon} class="size-12 animate-spin text-white" />
 				</media-buffering-indicator>
 
-				<media-controls class="controls" {@attach syncTopBar}>
+				<!-- `always` while a sheet or menu is open: the library then keeps
+				     `data-visible` set instead of dropping it when the viewer goes idle. -->
+				<media-controls
+					class="controls"
+					visibility={menuOpen ? 'always' : 'auto'}
+					{@attach syncTopBar}
+				>
 					<media-controls-group class="controls-row">
 						<media-time-slider class="time-slider">
 							<media-slider-track class="slider-track">
@@ -1574,13 +1583,6 @@
 	.player-root :global(.controls:not([data-visible])) {
 		opacity: 0;
 		pointer-events: none;
-	}
-
-	/* While a sheet or menu is open, pin the control bar visible — the library
-	   keeps toggling `data-visible` on idle and exposes no pin API. */
-	.player-root.menu-open :global(.controls:not([data-visible])) {
-		opacity: 1;
-		pointer-events: auto;
 	}
 
 	.player-root :global(.controls-row) {

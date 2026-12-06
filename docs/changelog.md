@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-06
+
+**Video.js 10.8.0** (no schema change).
+
+- The player moved from the `10.0.0-beta.31` pre-release of `@videojs/html` to the stable `10.8.0`. It stays exact-pinned, because the player's CSS depends on attributes the library sets.
+- `WatchPlayer` now imports `@videojs/html/video/player` next to `@videojs/html/video/ui`. Since beta.32 the UI entry no longer registers `<video-player>`; without the new import no control works.
+- The control bar is pinned open while a menu or sheet is open with the library's own `<media-controls visibility="always">`, which replaces the CSS that overrode its auto-hide.
+- `@videojs/hlsjs-video`, which the Video.js install docs list for HLS, is not installed: it backs the `<hlsjs-video>` element, and the player keeps feeding one native `<video>` with its own hls.js for direct play, remux and HLS alike. hls.js went from 1.7.1 to 1.7.4.
+- Video.js no longer installs dash.js, Shaka Player, the Vimeo player or Mux's embed alongside itself, so those left `node_modules` and the lockfile.
+
 ## 2026-11-29
 
 **Dependency audit** (no schema change, no change to the running app).
