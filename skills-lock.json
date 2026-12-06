@@ -1,41 +1,65 @@
 {
-	"version": 1,
-	"skills": {
-		"better-auth-best-practices": {
-			"source": "better-auth/skills",
-			"sourceType": "github",
-			"skillPath": "better-auth/best-practices/SKILL.md",
-			"computedHash": "61ba0ef64ed2e7c424401cc848ca33dd6d790a720c44727717dc0c5cba5fc122"
-		},
-		"frontend-design": {
-			"source": "anthropics/skills",
-			"sourceType": "github",
-			"skillPath": "skills/frontend-design/SKILL.md",
-			"computedHash": "4eabc66183767153e404b39d1b839b1c37f2d82d86f0a0d7e880a579d8d62336"
-		},
-		"shadcn-svelte": {
-			"source": "huntabyte/shadcn-svelte",
-			"sourceType": "github",
-			"skillPath": "skills/shadcn-svelte/SKILL.md",
-			"computedHash": "d4f3f983a71466a86649985a8a7fbce47da29f44de3a9d02540bbcf3167134e0"
-		},
-		"svelte-code-writer": {
-			"source": "sveltejs/ai-tools",
-			"sourceType": "github",
-			"skillPath": "plugins/claude/svelte/skills/svelte-code-writer/SKILL.md",
-			"computedHash": "6f78193a79906175595ce8e4ca8d726da350eb99035a9544b6553620df5673a1"
-		},
-		"svelte-core-bestpractices": {
-			"source": "sveltejs/ai-tools",
-			"sourceType": "github",
-			"skillPath": "plugins/claude/svelte/skills/svelte-core-bestpractices/SKILL.md",
-			"computedHash": "98b4ee346ac45e13740c9f3353b604d5c6e844c96cdc8867052fa961cbdb525d"
-		},
-		"zod": {
-			"source": "pproenca/dot-skills",
-			"sourceType": "github",
-			"skillPath": "skills/.curated/zod/SKILL.md",
-			"computedHash": "c69b5133b65643317236707f2cd3e521b4fc6e5ee5fd6c6c00cf62a37dfd0144"
-		}
-	}
+  "skills": {
+    "better-auth-best-practices": {
+      "computedHash": "",
+      "skillPath": "better-auth/best-practices/SKILL.md",
+      "source": "better-auth/skills",
+      "sourceType": "github"
+    },
+    "frontend-design": {
+      "computedHash": "e1481fcd7484d1bc55f2ca7170b788d7357821f5595d27e7132ec7df6841b0cf",
+      "skillPath": "skills/frontend-design/SKILL.md",
+      "source": "anthropics/skills",
+      "sourceType": "github"
+    },
+    "shadcn-svelte": {
+      "computedHash": "",
+      "skillPath": "skills/shadcn-svelte/SKILL.md",
+      "source": "huntabyte/shadcn-svelte",
+      "sourceType": "github"
+    },
+    "svelte-code-writer": {
+      "computedHash": "663cabf66d45cbacc551bf682910dcadf21ac2c77da8bf58629aa7952007cead",
+      "skillPath": "plugins/claude/svelte/skills/svelte-code-writer/SKILL.md",
+      "source": "sveltejs/ai-tools",
+      "sourceType": "github"
+    },
+    "svelte-core-bestpractices": {
+      "computedHash": "",
+      "skillPath": "plugins/claude/svelte/skills/svelte-core-bestpractices/SKILL.md",
+      "source": "sveltejs/ai-tools",
+      "sourceType": "github"
+    },
+    "videojs": {
+      "commit": "66afaeb4508f324b0b554700d52cb6a5a7a5b14c",
+      "computedHash": "dd552b3c24e76e5c2fe09d4f3621c34bdfc5625cff003fa3a801f95040068aa5",
+      "installMode": "copy",
+      "skillPath": "skills/videojs/SKILL.md",
+      "source": "videojs/skills",
+      "sourceType": "github"
+    },
+    "videojs-skin": {
+      "commit": "66afaeb4508f324b0b554700d52cb6a5a7a5b14c",
+      "computedHash": "b86520404f77db4f4adf479063c647963a5dce70d4f66db159af83a9728e4608",
+      "installMode": "copy",
+      "skillPath": "skills/videojs-skin/SKILL.md",
+      "source": "videojs/skills",
+      "sourceType": "github"
+    },
+    "videojs-ui": {
+      "commit": "66afaeb4508f324b0b554700d52cb6a5a7a5b14c",
+      "computedHash": "3c0340735e5e3b454d041b03079e90e8a0e744b6ee7442365abca239e7f48666",
+      "installMode": "copy",
+      "skillPath": "skills/videojs-ui/SKILL.md",
+      "source": "videojs/skills",
+      "sourceType": "github"
+    },
+    "zod": {
+      "computedHash": "",
+      "skillPath": "skills/.curated/zod/SKILL.md",
+      "source": "pproenca/dot-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
 }
