@@ -34,7 +34,12 @@ export function buildMasterPlaylist(
 	].join('\n');
 }
 
-export function buildMediaPlaylist(durationMs: number): string {
+/**
+ * `startSeconds` writes EXT-X-START, for Safari's own HLS player: without it the
+ * player fetches segment 0 before the page can seek, and each of those jumps
+ * restarts the device's ffmpeg. hls.js and Cast are told the position directly.
+ */
+export function buildMediaPlaylist(durationMs: number, startSeconds = 0): string {
 	const total = durationMs / 1000;
 	const count = Math.ceil(total / SEGMENT_SECONDS);
 	const lines = [
@@ -43,6 +48,9 @@ export function buildMediaPlaylist(durationMs: number): string {
 		`#EXT-X-TARGETDURATION:${SEGMENT_SECONDS}`,
 		'#EXT-X-PLAYLIST-TYPE:VOD',
 		'#EXT-X-MEDIA-SEQUENCE:0',
+		...(startSeconds > 0
+			? [`#EXT-X-START:TIME-OFFSET=${startSeconds.toFixed(3)},PRECISE=YES`]
+			: []),
 		'#EXT-X-MAP:URI="init.mp4"'
 	];
 	for (let n = 0; n < count; n++) {

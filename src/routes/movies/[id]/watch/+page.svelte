@@ -30,7 +30,11 @@
 	import { partySkipMode } from '$lib/data/together';
 	import { WatchParty } from '$lib/together/watch-party.svelte';
 	import InviteDialog from '$lib/components/together/invite-dialog.svelte';
-	import PartyMessage from '$lib/components/together/party-message.svelte';
+	import PlayerMessage from '$lib/components/media/player-message.svelte';
+	import CastRemote from '$lib/components/cast/cast-remote.svelte';
+	import { getCast, type CastViewer } from '$lib/cast/cast-controller.svelte';
+	import { castSupported } from '$lib/cast/cast-sdk';
+	import { movieCastTitle } from '$lib/data/cast';
 
 	let { data } = $props();
 
@@ -80,6 +84,8 @@
 	let lastPosition = 0;
 	let playing = false;
 	let restartAt: number | null = null;
+	/** Which title `lastPosition` belongs to: this page outlives it. */
+	let lastPositionOf: string | null = null;
 
 	function changeQuality(next: QualityId) {
 		if (next === quality) return;
@@ -106,6 +112,29 @@
 		audioPick = { slug: data.movie.id, trackId: track.id };
 	}
 
+	// On a TV instead of here (Google Cast). The remote replaces the player, and the
+	// controller in the root layout runs the session, so it survives leaving this page.
+	// A watch party always plays in the browser.
+	const cast = getCast();
+	const canCast = castSupported();
+	const casting = $derived(cast.connected && !party.code);
+	const castTitle = $derived(movieCastTitle(data.movie));
+	let wasCasting = false;
+	let startPaused = $state(false);
+
+	function castViewer(audioLanguage: string): CastViewer {
+		return {
+			account: data.audioLanguage !== null,
+			audioLanguage,
+			playback: playbackSettings,
+			subtitles: data.subtitleSettings,
+			quality
+		};
+	}
+
+	// Safari: once the viewer asked for AirPlay, every session of this visit is one it can use.
+	let airplay = $state(false);
+
 	// A remux this browser turned out unable to play: the title restarts as a
 	// transcode at the same position, and stays one for the rest of the visit.
 	let remuxBlockedFor: string | null = $state(null);
@@ -119,6 +148,8 @@
 	$effect(() => {
 		// Joining by link: start where the party is, once we know where that is.
 		if (party.awaiting) return;
+		// Reloaded while casting: the TV may still be playing this.
+		if (cast.resuming && !party.code) return;
 		const slug = data.movie.id;
 		const allowRemux = remuxBlockedFor !== slug;
 		const chosenQuality = quality;
@@ -126,8 +157,22 @@
 		const audioLanguage =
 			pickedLanguage ?? data.audioLanguage ?? loadAudioPreference() ?? DEFAULT_AUDIO_LANGUAGE;
 		const audioChannels = playbackSettings.audioChannels;
+		if (casting && castTitle) {
+			const title = castTitle;
+			const castFrom = restartAt ?? (lastPositionOf === slug ? lastPosition : data.resumeFrom);
+			restartAt = null;
+			playback = null;
+			playbackError = null;
+			wasCasting = true;
+			untrack(() => cast.play(title, castFrom, castViewer(audioLanguage)));
+			return;
+		}
+		// Back from the TV: carry on where it stopped, but not out loud on its own.
+		const handoff = untrack(() => castTitle && cast.takeHandoff(castTitle));
+		startPaused = wasCasting;
+		wasCasting = false;
 		const partyAt = untrack(() => (party.session?.joined ? party.session.positionNow() : null));
-		const startSeconds = restartAt ?? partyAt ?? data.resumeFrom;
+		const startSeconds = restartAt ?? partyAt ?? handoff ?? data.resumeFrom;
 		restartAt = null;
 		playbackStartAt = startSeconds;
 		playback = null;
@@ -145,7 +190,8 @@
 				audioTrackId: chosenAudio,
 				audioLanguage,
 				audioChannels,
-				allowRemux
+				allowRemux,
+				device: airplay ? 'airplay' : 'browser'
 			},
 			controller.signal
 		)
@@ -188,7 +234,9 @@
 
 <PageTitle title={`Watch ${data.movie.title}`} />
 
-{#if playback}
+{#if casting && castTitle}
+	<CastRemote title={castTitle} backHref={mediaHref(data.movie)} settings={playbackSettings} />
+{:else if playback}
 	<WatchPlayer
 		title={data.movie.title}
 		year={data.movie.year}
@@ -199,8 +247,17 @@
 		{onRemuxFailed}
 		monoDownmix={playbackSettings.audioChannels === 'mono'}
 		startAt={playbackStartAt}
+		{startPaused}
+		{airplay}
+		onAirPlay={() => {
+			restartAt = lastPosition;
+			airplay = true;
+		}}
+		onCast={canCast && !party.code ? () => cast.connect() : undefined}
+		castConnecting={cast.connecting}
 		onProgress={(position, duration) => {
 			lastPosition = position;
+			lastPositionOf = data.movie.id;
 			reporter?.onProgress(position, duration);
 			heartbeat?.update({ positionSeconds: position, durationSeconds: duration });
 		}}
@@ -254,7 +311,13 @@
 			</div>
 		{:else}
 			<p class="text-sm text-white/60">
-				{party.awaiting ? 'Joining the watch party…' : 'Preparing playback…'}
+				{#if party.awaiting}
+					Joining the watch party…
+				{:else if cast.resuming && !party.code}
+					Looking for your TV…
+				{:else}
+					Preparing playback…
+				{/if}
 			</p>
 		{/if}
 	</div>
@@ -263,4 +326,4 @@
 {#if party.code}
 	<InviteDialog code={party.code} bind:open={party.inviteOpen} />
 {/if}
-<PartyMessage message={party.message} />
+<PlayerMessage message={party.message ?? cast.message} />

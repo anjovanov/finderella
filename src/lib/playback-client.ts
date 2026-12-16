@@ -9,6 +9,7 @@ import type { AudioTrack, PlaybackMode, SubtitleTrack } from './data/types';
 import type { PlaybackMarkers } from './data/markers';
 import type { PlayerState } from './data/stats';
 import type { QualityId } from './playback-quality';
+import type { PlaybackDevice } from './data/playback-target';
 import { DEFAULT_PLAYBACK_SETTINGS, type AudioChannels } from './data/playback-settings';
 import { maxAudioChannels } from './audio-output';
 import { playbackCapabilities } from './playback-capabilities';
@@ -59,6 +60,12 @@ export interface PlaybackTarget {
 	audioChannels?: AudioChannels;
 	/** false after a remux failed for this title: ask for a transcode instead. */
 	allowRemux?: boolean;
+	/** What decodes the video: this browser (the default), or a TV that fetches the stream itself. */
+	device?: PlaybackDevice;
+	/** false after the TV refused the original file: ask for a transcode instead. */
+	allowDirect?: boolean;
+	/** Google Cast: the TV's name, for the hub's activity monitor. */
+	castDevice?: string | null;
 }
 
 export async function startPlayback(

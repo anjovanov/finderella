@@ -1,3 +1,4 @@
+/// <reference types="chromecast-caf-sender" />
 import type { auth } from '$lib/server/auth';
 
 // See https://svelte.dev/docs/kit/types#app.d.ts

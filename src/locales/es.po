@@ -470,6 +470,8 @@ msgid "Users"
 msgstr "Usuarios"
 
 #: src/lib/components/admin-sidebar.svelte
+#: src/lib/components/cast/cast-remote.svelte
+#: src/lib/components/cast/cast-remote.svelte
 #: src/lib/components/media/watch-player.svelte
 #: src/lib/components/media/watch-player.svelte
 #: src/lib/components/media/watch-player.svelte
@@ -1503,6 +1505,8 @@ msgstr "Desplazar {0} a la derecha"
 msgid "Resume at {0}"
 msgstr "Reanudar en {0}"
 
+#: src/lib/components/cast/cast-mini-bar.svelte
+#: src/lib/components/cast/cast-remote.svelte
 #: src/lib/components/media/detail-hero.svelte
 #: src/lib/components/media/detail-hero.svelte
 #: src/lib/components/media/hero-slide.svelte
@@ -1562,7 +1566,6 @@ msgid "<0/> Watch trailer"
 msgstr "<0/> Ver tráiler"
 
 #: src/lib/components/media/cast-row.svelte
-#: src/lib/components/media/watch-player.svelte
 msgid "Cast"
 msgstr "Reparto"
 
@@ -1747,6 +1750,7 @@ msgstr "Ninguno"
 msgid "Video"
 msgstr "Video"
 
+#: src/lib/components/cast/cast-remote.svelte
 #: src/lib/components/media/media-format-tooltip.svelte
 #: src/lib/components/media/watch-player.svelte
 #: src/lib/components/media/watch-player.svelte
@@ -1831,10 +1835,12 @@ msgstr "Estéreo"
 msgid "{0} → {1} (converted in browser)"
 msgstr "{0} → {1} (convertido en el navegador)"
 
+#: src/lib/components/cast/cast-remote.svelte
 #: src/lib/components/stats/active-stream-card.svelte
 msgid "Position"
 msgstr "Posición"
 
+#: src/lib/components/cast/cast-remote.svelte
 #: src/lib/components/media/watch-player.svelte
 #: src/lib/components/stats/active-stream-card.svelte
 #: src/lib/data/library-scanning.ts
@@ -1915,14 +1921,19 @@ msgstr "La reproducción se detuvo y no se pudo reanudar."
 msgid "Playback failed: {0}{1}."
 msgstr "Error de reproducción: {0}{1}."
 
+#: src/lib/components/cast/cast-remote.svelte
 #: src/lib/components/media/watch-player.svelte
 msgid "Audio & subtitles"
 msgstr "Audio y subtítulos"
 
+#: src/lib/components/cast/cast-remote.svelte
 #: src/lib/components/media/watch-player.svelte
 msgid "Skip intro"
 msgstr "Saltar intro"
 
+#: src/lib/components/cast/cast-mini-bar.svelte
+#: src/lib/components/cast/cast-remote.svelte
+#: src/lib/components/cast/cast-remote.svelte
 #: src/lib/components/media/watch-player.svelte
 msgid "Next episode"
 msgstr "Siguiente episodio"
@@ -1931,10 +1942,12 @@ msgstr "Siguiente episodio"
 msgid "Watch credits"
 msgstr "Ver créditos"
 
+#: src/lib/components/cast/cast-remote.svelte
 #: src/lib/components/media/watch-player.svelte
 msgid "Skip credits"
 msgstr "Saltar créditos"
 
+#: src/lib/components/cast/cast-remote.svelte
 #: src/lib/components/media/watch-player.svelte
 #: src/lib/components/setup/step-back.svelte
 msgid "Back"
@@ -1944,10 +1957,12 @@ msgstr "Atrás"
 msgid "Watch together"
 msgstr "Ver juntos"
 
+#: src/lib/components/cast/cast-remote.svelte
 #: src/lib/components/media/watch-player.svelte
 msgid "Next episode <0/>"
 msgstr "Siguiente episodio <0/>"
 
+#: src/lib/components/cast/cast-remote.svelte
 #: src/lib/components/media/watch-player.svelte
 msgid "More episodes"
 msgstr "Más episodios"
@@ -1962,6 +1977,7 @@ msgstr "Más episodios"
 msgid "More like this"
 msgstr "Más títulos similares"
 
+#: src/lib/components/cast/cast-remote.svelte
 #: src/lib/components/media/watch-player.svelte
 msgid "Rewind 10 seconds"
 msgstr "Retroceder 10 segundos"
@@ -1970,6 +1986,7 @@ msgstr "Retroceder 10 segundos"
 msgid "Play or pause"
 msgstr "Reproducir o pausar"
 
+#: src/lib/components/cast/cast-remote.svelte
 #: src/lib/components/media/watch-player.svelte
 msgid "Forward 10 seconds"
 msgstr "Avanzar 10 segundos"
@@ -2001,6 +2018,8 @@ msgstr "Chat"
 msgid "Mute or unmute"
 msgstr "Silenciar o activar el sonido"
 
+#: src/lib/components/cast/cast-remote.svelte
+#: src/lib/components/cast/cast-remote.svelte
 #: src/lib/components/media/watch-player.svelte
 #: src/lib/components/media/watch-player.svelte
 msgid "Video quality"
@@ -5820,3 +5839,115 @@ msgstr "Pausar presentación"
 #: src/lib/components/media/hero-banner.svelte
 msgid "carousel"
 msgstr "carrusel"
+
+#: src/lib/cast/cast-controller.svelte.ts
+msgid "Couldn't connect to a TV. Try again."
+msgstr "No se pudo conectar con una TV. Inténtalo de nuevo."
+
+#: src/lib/cast/cast-controller.svelte.ts
+msgid "The TV couldn't switch subtitles."
+msgstr "La TV no pudo cambiar los subtítulos."
+
+#. 0: host
+#: src/lib/cast/cast-controller.svelte.ts
+msgid "Your TV can't open {0}, because that address only works on this computer. Open this page at the address your other devices use, then cast again."
+msgstr "Tu TV no puede abrir {0}, porque esa dirección solo funciona en este equipo. Abre esta página en la dirección que usan tus otros dispositivos y vuelve a enviar el video."
+
+#. 0: host
+#: src/lib/cast/cast-controller.svelte.ts
+msgid "Your TV couldn't load the video. It fetches it from {0} itself, so that address has to work for other devices, with a certificate they trust."
+msgstr "Tu TV no pudo cargar el video. Lo descarga ella misma desde {0}, así que esa dirección debe funcionar en otros dispositivos, con un certificado en el que confíen."
+
+#: src/lib/components/stats/active-stream-card.svelte
+msgid "Casting to"
+msgstr "Enviando a"
+
+#: src/lib/components/media/watch-player.svelte
+#: src/lib/components/media/watch-player.svelte
+msgid "AirPlay"
+msgstr "AirPlay"
+
+#: src/lib/components/media/watch-player.svelte
+msgid "Cast to a TV"
+msgstr "Enviar a una TV"
+
+#: src/lib/components/media/watch-player.svelte
+msgid "Ready for AirPlay <0>Choose a TV</0>"
+msgstr "Listo para AirPlay <0>Elegir una TV</0>"
+
+#: src/routes/movies/[id]/watch/+page.svelte
+#: src/routes/series/[id]/watch/[episode]/+page.svelte
+msgid "Looking for your TV…"
+msgstr "Buscando tu TV…"
+
+#: src/lib/components/cast/cast-mini-bar.svelte
+msgid "Playing on your TV"
+msgstr "Reproduciendo en tu TV"
+
+#: src/lib/components/cast/cast-mini-bar.svelte
+#: src/lib/components/cast/cast-remote.svelte
+msgid "Pause"
+msgstr "Pausar"
+
+#: src/lib/components/cast/cast-mini-bar.svelte
+msgid "Stop casting"
+msgstr "Dejar de enviar"
+
+#: src/lib/components/cast/cast-remote.svelte
+msgid "<0/> Stop casting"
+msgstr "<0/> Dejar de enviar"
+
+#: src/lib/components/cast/cast-remote.svelte
+msgid "<0/> Try again"
+msgstr "<0/> Reintentar"
+
+#: src/lib/components/cast/cast-remote.svelte
+msgid "<0/> Watch again"
+msgstr "<0/> Ver de nuevo"
+
+#: src/lib/components/cast/cast-remote.svelte
+msgid "Unmute"
+msgstr "Activar sonido"
+
+#: src/lib/components/cast/cast-remote.svelte
+msgid "Mute"
+msgstr "Silenciar"
+
+#: src/lib/components/cast/cast-remote.svelte
+msgid "TV volume"
+msgstr "Volumen de la TV"
+
+#. 0: device
+#: src/lib/data/cast.ts
+msgid "Playing on {0}"
+msgstr "Reproduciendo en {0}"
+
+#. 0: device
+#: src/lib/data/cast.ts
+msgid "Paused on {0}"
+msgstr "En pausa en {0}"
+
+#. 0: device
+#: src/lib/data/cast.ts
+msgid "Buffering on {0}…"
+msgstr "Cargando en {0}…"
+
+#. 0: device
+#: src/lib/data/cast.ts
+msgid "Opening on {0}…"
+msgstr "Abriendo en {0}…"
+
+#. 0: device
+#: src/lib/data/cast.ts
+msgid "Finished on {0}"
+msgstr "Terminó en {0}"
+
+#. 0: device
+#: src/lib/data/cast.ts
+msgid "Stopped on {0}"
+msgstr "Se detuvo en {0}"
+
+#. 0: device
+#: src/lib/data/cast.ts
+msgid "Connected to {0}"
+msgstr "Conectado a {0}"

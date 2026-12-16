@@ -1,3 +1,4 @@
+import { CAST_MAX_WIDTH, type PlaybackDevice } from '$lib/data/playback-target';
 import type { mediaFile } from '$lib/server/db/schema';
 
 export type MediaFileRow = typeof mediaFile.$inferSelect;
@@ -37,6 +38,27 @@ export function isDirectPlayable(
 		return WEBM_VIDEO.has(file.videoCodec) && (!file.audioCodec || WEBM_AUDIO.has(file.audioCodec));
 	}
 	return false;
+}
+
+/** Containers each TV route opens as a plain file. */
+const DEVICE_CONTAINERS: Record<Exclude<PlaybackDevice, 'browser'>, Set<string>> = {
+	cast: new Set(['mp4', 'm4v']),
+	airplay: MP4_CONTAINERS
+};
+
+/**
+ * Can a TV play this file as-is? Stricter than the browser check: an unprobed
+ * file gets no benefit of the doubt (a TV's refusal costs the viewer a failed
+ * load), and a Cast device gets at most 1080p (`CAST_MAX_WIDTH`).
+ */
+export function isDevicePlayable(
+	file: Pick<MediaFileRow, 'container' | 'videoCodec' | 'audioCodec' | 'width'>,
+	device: Exclude<PlaybackDevice, 'browser'>
+): boolean {
+	if (!DEVICE_CONTAINERS[device].has(file.container.toLowerCase())) return false;
+	if (!file.videoCodec || !MP4_VIDEO.has(file.videoCodec)) return false;
+	if (file.audioCodec && !MP4_AUDIO.has(file.audioCodec)) return false;
+	return device !== 'cast' || (!!file.width && file.width <= CAST_MAX_WIDTH);
 }
 
 /**

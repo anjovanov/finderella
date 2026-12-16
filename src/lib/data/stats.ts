@@ -100,6 +100,8 @@ export interface ActiveStream {
 	durationSeconds: number | null;
 	startedAt: string;
 	platform: Platform;
+	/** The TV this stream is cast to (Google Cast); null = played in the browser above. */
+	castDevice: string | null;
 	/** 'direct' = the original file; 'remux' = the original file re-wrapped in the browser; 'hls' = transcoded on the device. */
 	mode: PlaybackMode;
 	quality: string;

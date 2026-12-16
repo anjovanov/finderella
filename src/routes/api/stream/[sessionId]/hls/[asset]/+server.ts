@@ -4,6 +4,7 @@ import { buildMasterPlaylist, buildMediaPlaylist } from '$lib/server/streaming/h
 import { countBytes } from '$lib/server/streaming/count-bytes';
 import { sessionManager } from '$lib/server/streaming/session-manager';
 import { QUALITY_LADDER, transcodePlan } from '$lib/playback-quality';
+import { deviceMaxWidth } from '$lib/data/playback-target';
 
 const SEGMENT_RE = /^seg-\d+\.m4s$/;
 
@@ -27,14 +28,15 @@ export const GET: RequestHandler = async ({ params, request }) => {
 		const bandwidth = rung
 			? (rung.maxVideoKbps + (session.audioKbps ?? rung.audioKbps)) * 1000
 			: file.bitrate;
-		const plan = transcodePlan(session.quality, file.width);
+		const plan = transcodePlan(session.quality, file.width, deviceMaxWidth(session.device));
 		return new Response(buildMasterPlaylist(bandwidth, file.audioCodec !== null, plan.codec), {
 			headers: { 'content-type': 'application/vnd.apple.mpegurl', 'cache-control': 'no-store' }
 		});
 	}
 	if (asset === 'media.m3u8') {
 		if (!file.durationMs) error(500, 'file has no probed duration');
-		return new Response(buildMediaPlaylist(file.durationMs), {
+		const startSeconds = session.device === 'airplay' ? session.startSeconds : 0;
+		return new Response(buildMediaPlaylist(file.durationMs, startSeconds), {
 			headers: { 'content-type': 'application/vnd.apple.mpegurl', 'cache-control': 'no-store' }
 		});
 	}

@@ -29,6 +29,15 @@ export function formatDurationUnits(totalSeconds: number): string {
 	);
 }
 
+/** "1:02:03" / "15:25" — a playback position, as player clocks print it. */
+export function formatClock(totalSeconds: number): string {
+	const s = Math.max(0, Math.floor(totalSeconds));
+	const h = Math.floor(s / 3600);
+	const m = Math.floor((s % 3600) / 60);
+	const sec = String(s % 60).padStart(2, '0');
+	return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+}
+
 /** "12h 5m" / "45m" / "0m" — watch-time totals (seconds dropped; days stay as hours). */
 export function formatWatchTime(totalSeconds: number): string {
 	const m = Math.max(0, Math.round(totalSeconds / 60));

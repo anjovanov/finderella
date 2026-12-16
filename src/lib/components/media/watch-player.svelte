@@ -8,6 +8,7 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		ArrowLeft01Icon,
+		AirplayIcon,
 		ArrowRight01Icon,
 		BubbleChatIcon,
 		CastIcon,
@@ -90,6 +91,11 @@
 		onRemuxFailed,
 		monoDownmix = false,
 		startAt = 0,
+		startPaused = false,
+		airplay = false,
+		onAirPlay,
+		onCast,
+		castConnecting = false,
 		onProgress,
 		onPlaybackState,
 		onError,
@@ -155,6 +161,16 @@
 		monoDownmix?: boolean;
 		/** Resume position in seconds, applied when the source loads. */
 		startAt?: number;
+		/** Wait for the viewer to press play (read once, at mount): the TV was just playing this. */
+		startPaused?: boolean;
+		/** Safari: this session can go to an AirPlay TV (a real URL, played without Media Source Extensions). */
+		airplay?: boolean;
+		/** Safari: ask the page for such a session; the viewer picks the TV once it is in. */
+		onAirPlay?: () => void;
+		/** Offers Google Cast: let the viewer pick a TV. Unset where the browser can't cast, and in a party. */
+		onCast?: () => void;
+		/** The picker is open, or the TV is answering. */
+		castConnecting?: boolean;
 		/** Playback position reports (every timeupdate, ~4 Hz — throttle upstream). */
 		onProgress?: (positionSeconds: number, durationSeconds: number) => void;
 		/** Play/pause/buffering and subtitle changes, for the page's heartbeat (admin activity monitor). */
@@ -321,6 +337,8 @@
 	const sourceSrc = $derived(videoSrc);
 	const sourceKind = $derived(videoKind);
 	const sourceStartAt = $derived(startAt);
+	const sourceAirPlay = $derived(airplay);
+	const holdStart = untrack(() => startPaused);
 	const sourceAudioIndex = $derived(remux?.audioOrdinal ?? 0);
 	const sourceAudioChannels = $derived(remux?.audioChannels === 6 ? 6 : 2);
 
@@ -354,7 +372,7 @@
 		// the flag must never become a reason to re-source the video.
 		// In a watch party the party decides when the video runs (TogetherSession.attach).
 		const autoStart = () => {
-			if (untrack(() => stillWatchingOpen || party)) return;
+			if (holdStart || untrack(() => stillWatchingOpen || party)) return;
 			el.play().catch(() => {});
 		};
 
@@ -379,7 +397,9 @@
 			el.removeEventListener('error', onMediaError);
 		};
 
-		if (kind === 'hls') {
+		// AirPlay hands the TV a URL to fetch, which Media Source Extensions don't have:
+		// only here does Safari's own HLS player stand in for hls.js.
+		if (kind === 'hls' && !sourceAirPlay) {
 			let cancelled = false;
 			let hls: InstanceType<(typeof import('hls.js'))['default']> | null = null;
 			void import('hls.js').then(({ default: Hls }) => {
@@ -926,6 +946,23 @@
 	// the watch pages exit fullscreen when the viewer leaves the route.
 	let isFullscreen = $state(!!document.fullscreenElement);
 
+	// AirPlay exists only in Safari. A remuxed or hls.js stream lives in this browser
+	// alone, and mono goes through Web Audio: those need a session of their own first.
+	const airplaySupported = /* @wc-ignore */ 'WebKitPlaybackTargetAvailabilityEvent' in window;
+	const airplayReady = $derived(airplay || (videoKind === 'file' && !monoDownmix));
+
+	type WebKitVideo = HTMLVideoElement & {
+		webkitShowPlaybackTargetPicker?: () => void;
+		webkitCurrentPlaybackTargetIsWireless?: boolean;
+	};
+	let onAirPlayTv = $state(false);
+
+	function watchAirPlay(video: WebKitVideo) {
+		const update = () => (onAirPlayTv = !!video.webkitCurrentPlaybackTargetIsWireless);
+		video.addEventListener('webkitcurrentplaybacktargetiswirelesschanged', update);
+		return () => video.removeEventListener('webkitcurrentplaybacktargetiswirelesschanged', update);
+	}
+
 	function toggleFullscreen() {
 		if (document.fullscreenElement) {
 			document.exitFullscreen().catch(() => {});
@@ -955,6 +992,7 @@
 				<video
 					bind:this={videoEl}
 					{@attach party?.attach}
+					{@attach airplaySupported && watchAirPlay}
 					slot="media"
 					playsinline
 					preload="metadata"
@@ -1245,9 +1283,27 @@
 								</button>
 							{/if}
 
-							<media-cast-button class="ctrl-button" aria-label="Cast">
-								<HugeiconsIcon icon={CastIcon} class="size-6" />
-							</media-cast-button>
+							{#if airplaySupported && airplayReady}
+								<media-airplay-button class="ctrl-button" aria-label="AirPlay">
+									<HugeiconsIcon icon={AirplayIcon} class="size-6" />
+								</media-airplay-button>
+							{:else if airplaySupported && onAirPlay}
+								<button type="button" class="ctrl-button" aria-label="AirPlay" onclick={onAirPlay}>
+									<HugeiconsIcon icon={AirplayIcon} class="size-6" />
+								</button>
+							{/if}
+
+							{#if onCast}
+								<button
+									type="button"
+									class={['ctrl-button', castConnecting && 'animate-pulse']}
+									disabled={castConnecting}
+									aria-label="Cast to a TV"
+									onclick={onCast}
+								>
+									<HugeiconsIcon icon={CastIcon} class="size-6" />
+								</button>
+							{/if}
 
 							{#if showSubtitlesButton}
 								<button
@@ -1292,6 +1348,22 @@
 					/>
 				{:else if undoIntroAt !== null && !menuOpen}
 					<SkipButton note="Intro skipped" label="Watch intro" back onclick={undoIntroSkip} />
+				{/if}
+
+				{#if airplay && !onAirPlayTv && chromeVisible && !menuOpen}
+					<!-- Safari opens its picker only from a click on a video that is ready. -->
+					<div
+						class="absolute bottom-28 left-4 z-10 flex items-center gap-3 rounded-lg bg-black/70 py-2 pr-2 pl-4 text-sm text-white backdrop-blur-sm sm:left-6"
+					>
+						Ready for AirPlay
+						<Button
+							size="sm"
+							onclick={() =>
+								(videoEl as WebKitVideo | undefined)?.webkitShowPlaybackTargetPicker?.()}
+						>
+							Choose a TV
+						</Button>
+					</div>
 				{/if}
 
 				{#if nextCountdown !== null}
@@ -1647,12 +1719,11 @@
 	}
 
 	.player-root :global(.ctrl-button[data-active]),
-	.player-root :global(media-cast-button[data-cast-state='connected']) {
+	.player-root :global(media-airplay-button[data-airplay-state='connected']) {
 		color: var(--primary);
 	}
 
-	/* Buttons hide themselves when their feature is unsupported (e.g. no Remote
-	   Playback API for casting). */
+	/* The AirPlay button hides itself while Safari sees no TV. */
 	.player-root :global(.ctrl-button[data-hidden]) {
 		display: none;
 	}

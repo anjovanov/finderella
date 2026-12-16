@@ -30,6 +30,8 @@ import {
 	trickplayEnabled
 } from '$lib/server/site-settings';
 import { pickEpisodeSource, pickMovieSource } from '$lib/server/streaming/source-picker';
+import { isDevicePlayable } from '$lib/server/streaming/compat';
+import { deviceMaxWidth, PLAYBACK_DEVICES } from '$lib/data/playback-target';
 import { markTrickplayReady } from '$lib/server/trickplay/bulk';
 import { QUALITY_IDS, QUALITY_LADDER, transcodePlan } from '$lib/playback-quality';
 import { requireProfile } from '$lib/server/profiles';
@@ -91,7 +93,13 @@ const StartRequest = z.object({
 		})
 		.nullish(),
 	/** false after a remux failed in this browser: go straight to the transcoder. */
-	allowRemux: z.boolean().default(true)
+	allowRemux: z.boolean().default(true),
+	/** What decodes the video: this browser, or a TV that fetches the stream itself. */
+	device: z.enum(PLAYBACK_DEVICES).default('browser'),
+	/** false after the TV refused the original file: go straight to the transcoder. */
+	allowDirect: z.boolean().default(true),
+	/** Google Cast: the TV's name, for the activity monitor. */
+	castDevice: z.string().max(200).nullish()
 });
 
 /**
@@ -117,6 +125,8 @@ async function loadAudioRows(source: PlayableSource): Promise<AudioRow[]> {
  *  - hls:    anything else → ffmpeg on the gateway, hub-synthesized playlists
  * An explicit `quality` rung forces hls, capped to that rung (see
  * $lib/playback-quality) — the way to fit a remote gateway's uplink.
+ * A session for a TV (`device` cast / airplay) is direct or hls, never remux:
+ * the TV fetches the URL itself, so nothing this browser does can reach it.
  * Error bodies are shown verbatim by the watch pages, so keep them readable.
  */
 export const POST: RequestHandler = async ({ request, locals }) => {
@@ -139,10 +149,16 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		quality,
 		audioTrackId,
 		audioLanguage,
-		maxAudioChannels,
 		capabilities,
-		allowRemux
+		allowRemux,
+		device,
+		allowDirect,
+		castDevice
 	} = parsed.data;
+	const onTv = device !== 'browser';
+	// Cast devices fold anything wider down themselves, and not all of them do it well.
+	const maxAudioChannels =
+		device === 'cast' && parsed.data.maxAudioChannels === 6 ? 2 : parsed.data.maxAudioChannels;
 	const rung = quality === 'original' ? undefined : QUALITY_LADDER[quality];
 	if (kind === 'series' && !episodeSlug) error(400, 'episodeSlug required for series');
 
@@ -167,7 +183,11 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	const directAudio = !audio || audio.id === directPlayAudio(audioRows)?.id;
 	const chosenAudioLabel = audio ? audioLabel(audio, audioRows.indexOf(audio)) : null;
 
-	const direct = source.directPlayable && !rung && directAudio;
+	// The browser mixes a direct-play file down to mono itself; a TV needs it encoded that way.
+	const playableAsIs = onTv
+		? isDevicePlayable(source.file, device) && maxAudioChannels !== 1
+		: source.directPlayable;
+	const direct = playableAsIs && allowDirect && !rung && directAudio;
 	// Remux: the original file, re-wrapped by the browser — any audio track,
 	// no device CPU. Only at Original quality (a rung needs a real re-encode).
 	// Old gateways without a track list play the first stream: vet that one.
@@ -179,7 +199,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 			? { codec: source.file.audioCodec, channels: null }
 			: null;
 	const remux =
-		!direct && !rung && allowRemux && (await remuxEnabled())
+		!direct && !onTv && !rung && allowRemux && (await remuxEnabled())
 			? remuxPlan(source.file, remuxAudio, capabilities, maxAudioChannels)
 			: null;
 
@@ -190,10 +210,12 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 			remux ? 'remux' : 'direct',
 			quality,
 			{
+				device,
 				startSeconds,
 				userAgent,
 				profile: viewerProfile,
 				details: {
+					castDevice,
 					audioLabel: chosenAudioLabel,
 					remuxAudio: remux?.audioAction,
 					audioChannels: remux?.audioChannels ?? undefined
@@ -241,14 +263,16 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		);
 	}
 
-	const plan = transcodePlan(quality, source.file.width);
+	const plan = transcodePlan(quality, source.file.width, deviceMaxWidth(device));
 	const audioOut = transcodeAudio(maxAudioChannels, audio?.channels, plan.audioKbps);
 	const session = await sessionManager.start(viewerId, source, 'hls', quality, {
+		device,
 		audioKbps: audioOut.kbps,
 		startSeconds,
 		userAgent,
 		profile: viewerProfile,
 		details: {
+			castDevice,
 			audioLabel: chosenAudioLabel,
 			audioChannels: audioOut.channels,
 			streamWidth: Math.min(plan.maxWidth, source.file.width || plan.maxWidth)

@@ -23,6 +23,7 @@ import type { TrickplayGeometry } from '@finderella/protocol';
 import type { PlayableSource } from './source-picker';
 import type { QualityId } from '$lib/playback-quality';
 import type { PlaybackMode } from '$lib/data/types';
+import type { PlaybackDevice } from '$lib/data/playback-target';
 import type { RemuxAudioAction } from '$lib/data/remux';
 
 export type StopReason = 'client' | 'idle' | 'error' | 'admin';
@@ -37,9 +38,13 @@ export interface StreamDetails {
 	streamWidth?: number | null;
 	/** Remux: what the browser does with the audio (copies it, or converts it to stereo). */
 	remuxAudio?: RemuxAudioAction;
+	/** Google Cast: the TV's name, as its owner set it. */
+	castDevice?: string | null;
 }
 
 export interface StartOptions {
+	/** What decodes the video (default: the browser that asked). */
+	device?: PlaybackDevice;
 	/** HLS: the audio bitrate the gateway encodes. */
 	audioKbps?: number;
 	startSeconds?: number;
@@ -59,6 +64,7 @@ export interface HotSession {
 	source: PlayableSource;
 	mode: PlaybackMode;
 	quality: QualityId;
+	device: PlaybackDevice;
 	/** HLS: the audio bitrate the gateway encodes (the rung's stereo budget scaled by channel count). */
 	audioKbps?: number;
 	startSeconds: number;
@@ -85,6 +91,11 @@ export interface HotSession {
 }
 
 const IDLE_TIMEOUT_MS = 60_000;
+/**
+ * A paused TV fetches nothing, and the phone that started it may be locked: its
+ * browser then runs the heartbeat timer once a minute or not at all.
+ */
+const CAST_IDLE_TIMEOUT_MS = 10 * 60_000;
 const REAPER_INTERVAL_MS = 30_000;
 const PERSIST_ACCESS_EVERY_MS = 30_000;
 /** A player that never heartbeats again (frozen tab, pre-heartbeat client) is stopped anyway. */
@@ -129,6 +140,7 @@ class SessionManager {
 			source,
 			mode,
 			quality,
+			device: opts.device ?? 'browser',
 			audioKbps: opts.audioKbps,
 			startSeconds,
 			userAgent,
@@ -183,10 +195,15 @@ class SessionManager {
 		}
 	}
 
-	/** Count media bytes sent to the viewer (bandwidth column, history `bytes_sent`). */
+	/**
+	 * Count media bytes sent to the viewer (bandwidth column, history `bytes_sent`).
+	 * They are activity too: a TV can read a whole film from one request, with no
+	 * heartbeats once the tab that started it is closed.
+	 */
 	addBytes(sessionId: string, bytes: number): void {
 		const session = this.#sessions.get(sessionId);
 		if (!session) return;
+		this.touch(sessionId);
 		session.bytesSent += bytes;
 		session.rate.add(bytes, Date.now());
 	}
@@ -277,9 +294,10 @@ class SessionManager {
 	#ensureReaper(): void {
 		if (this.#reaper) return;
 		this.#reaper = setInterval(() => {
-			const cutoff = Date.now() - IDLE_TIMEOUT_MS;
+			const now = Date.now();
 			for (const session of this.#sessions.values()) {
-				if (session.lastAccessAt < cutoff) void this.stop(session.id, 'idle');
+				const timeout = session.device === 'cast' ? CAST_IDLE_TIMEOUT_MS : IDLE_TIMEOUT_MS;
+				if (now - session.lastAccessAt > timeout) void this.stop(session.id, 'idle');
 			}
 			if (this.#sessions.size === 0 && this.#reaper) {
 				clearInterval(this.#reaper);

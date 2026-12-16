@@ -2,9 +2,9 @@
 	import { fade } from 'svelte/transition';
 
 	/**
-	 * Why a watch party ended for this viewer ("Ana ended the watch party."),
-	 * over the player while it keeps playing. Fixed to the viewport, so it also
-	 * shows in fullscreen (the player fullscreens the whole document).
+	 * A short note over the player while it keeps playing: why a watch party ended
+	 * ("Ana ended the watch party."), or that no TV could be reached. Fixed to the
+	 * viewport, so it also shows in fullscreen (the player fullscreens the whole document).
 	 */
 	let { message }: { message: string | null } = $props();
 </script>

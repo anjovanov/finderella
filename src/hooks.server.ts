@@ -5,6 +5,7 @@ import { auth } from '$lib/server/auth';
 import { isAdmin } from '$lib/auth-roles';
 import { defaultLocale, getBranding, loginRequired, setupStatus } from '$lib/server/site-settings';
 import { markSeen } from '$lib/server/stats/seen';
+import { withStreamCors } from '$lib/server/streaming/cors';
 import { markSessionActive } from '$lib/server/account-sessions';
 import { setActiveProfile } from '$lib/server/active-profile';
 import { ensurePrimaryProfile, listProfiles } from '$lib/server/profiles';
@@ -107,8 +108,9 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 	// Stream URLs authorize by playback-session uuid (checked in the route
 	// against the in-memory SessionManager). Skip the per-request Better Auth
 	// DB lookup here — video elements fetch ranges/segments every few seconds.
+	// Cast receivers fetch them from Google's origin, hence the CORS headers.
 	if (event.url.pathname.startsWith('/api/stream/')) {
-		return resolve(event);
+		return withStreamCors(event.request, () => resolve(event));
 	}
 
 	const session = await auth.api.getSession({ headers: event.request.headers });

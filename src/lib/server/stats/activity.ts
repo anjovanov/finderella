@@ -115,6 +115,7 @@ export async function listActiveStreams(): Promise<ActiveStream[]> {
 			durationSeconds: s.live.durationSeconds ?? (file.durationMs ? file.durationMs / 1000 : null),
 			startedAt: new Date(s.createdAt).toISOString(),
 			platform: s.platform,
+			castDevice: s.device === 'cast' ? (s.details.castDevice ?? null) : null,
 			mode: s.mode,
 			quality: s.quality,
 			streamWidth: s.mode === 'hls' ? (s.details.streamWidth ?? null) : null,

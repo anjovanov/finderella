@@ -1,4 +1,5 @@
 import { resolve } from '$app/paths';
+import type { CastTitle } from './cast';
 import type { CategoryType } from './categories';
 import { playTarget } from './episodes';
 import type { MediaItem } from './types';
@@ -32,6 +33,13 @@ export function watchHref(item: MediaItem): string {
 /** Link target for playing a specific series episode. */
 export function episodeWatchHref(seriesId: string, episodeId: string): string {
 	return resolve('/series/[id]/watch/[episode]', { id: seriesId, episode: episodeId });
+}
+
+/** The watch page of a title being cast; while a TV is connected it shows the remote. */
+export function castHref(title: Pick<CastTitle, 'slug' | 'episodeSlug'>): string {
+	return title.episodeSlug
+		? episodeWatchHref(title.slug, title.episodeSlug)
+		: resolve('/movies/[id]/watch', { id: title.slug });
 }
 
 /** Link target for a browse category (/categories/genres/sci-fi, /categories/networks/hbo…). */

@@ -87,9 +87,18 @@ export interface TranscodePlan {
 	codec: 'avc1.640029' | 'avc1.640034';
 }
 
-export function transcodePlan(quality: QualityId, sourceWidth?: number | null): TranscodePlan {
+/** `maxDeviceWidth` is the playing device's own limit (`deviceMaxWidth`), on top of the rung's. */
+export function transcodePlan(
+	quality: QualityId,
+	sourceWidth?: number | null,
+	maxDeviceWidth: number = MAX_TRANSCODE_WIDTH
+): TranscodePlan {
 	const rung = quality === 'original' ? undefined : QUALITY_LADDER[quality];
-	const maxWidth = Math.min(MAX_TRANSCODE_WIDTH, rung?.maxWidth ?? MAX_TRANSCODE_WIDTH);
+	const maxWidth = Math.min(
+		MAX_TRANSCODE_WIDTH,
+		maxDeviceWidth,
+		rung?.maxWidth ?? MAX_TRANSCODE_WIDTH
+	);
 	const effectiveWidth = Math.min(maxWidth, sourceWidth || maxWidth);
 	const uhd = effectiveWidth > 1920;
 	return {

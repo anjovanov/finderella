@@ -29,6 +29,13 @@ describe('transcodePlan', () => {
 		expect(transcodePlan('720p', 3840)).toMatchObject({ level: '4.1', maxWidth: 1280 });
 	});
 
+	it('never exceeds what the playing device takes', () => {
+		// A 4K file cast to a TV: 1080p at the level every Cast device decodes.
+		expect(transcodePlan('original', 3840, 1920)).toMatchObject({ level: '4.1', maxWidth: 1920 });
+		expect(transcodePlan('2160p', null, 1920)).toMatchObject({ level: '4.1', maxWidth: 1920 });
+		expect(transcodePlan('720p', 3840, 1920)).toMatchObject({ level: '4.1', maxWidth: 1280 });
+	});
+
 	it('caps bitrate only for explicit rungs', () => {
 		expect(transcodePlan('original', 1920).maxVideoKbps).toBeUndefined();
 		expect(transcodePlan('480p', 1920)).toMatchObject({ maxVideoKbps: 2000, audioKbps: 128 });

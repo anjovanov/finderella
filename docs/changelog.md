@@ -2,6 +2,16 @@
 
 ## 2026-12-16
 
+**Play on a TV: Google Cast and AirPlay** (no schema change).
+
+- **Google Cast** in Chrome, Edge and other Chromium browsers. The player's Cast button now works for every title, not only for files the browser played untouched. The TV shows the title and artwork, and the browser turns into a remote with seeking, volume, quality, audio, subtitles, skip intro and next episode.
+- The TV keeps playing while you browse. A bar at the bottom of the page shows what's on and leads back to the remote. A page reload picks the running TV up again, and **Stop casting** returns the video to the browser, paused at the same place.
+- **AirPlay** in Safari: a new button in the player. MP4 files go out directly; for others the player first prepares a version AirPlay can use, which takes a second press.
+- The hub must be reachable over HTTPS from the TV. MKV, HEVC and 4K titles are converted to 1080p on the device that stores them. Requirements and limits are in [casting.md](casting.md), including how to mirror the screen with Miracast, which browsers can't start.
+- Google's Cast script is loaded from `gstatic.com` only once somebody presses Cast.
+- The admin activity monitor shows which TV a stream is cast to.
+- Built against simulated TVs; not yet tried on real Cast or AirPlay devices.
+
 **Duplicate titles are merged, and a Library health page** (migration `0038_merge_titles`: `title_alias`, `title_separation`).
 
 - **The same movie or show under two names is one title again.** Copies whose filenames give the same title and year were always one title, on any number of devices. Copies named differently (`Alien.mkv` and `Alien (1979).mkv`, `Fast & Furious` and `Fast and Furious`) became two titles with separate watch progress. Now, when TMDB gives both the same ID and their years and runtimes agree, they merge by themselves: files, watch progress, watchlists and history end up on the title that was added first. Existing duplicates merge the first time the updated server starts.

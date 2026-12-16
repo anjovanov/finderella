@@ -30,6 +30,8 @@ Browser ──HTTPS──►  Hub (SvelteKit + Postgres, on your VPS)
   browsing
 - Netflix-style player: custom controls, subtitles, episode browser, autoplay
   next with countdown, resume, continue-watching row
+- Google Cast and AirPlay: send a title to a TV, with the browser as the remote
+  ([docs/casting.md](docs/casting.md))
 - Direct play (byte-range proxy) and on-gateway HLS transcoding with instant
   seeking (hub-synthesized VOD playlists); a source-aware quality menu
   (Original/2160p/1080p/720p/480p/360p) caps bitrate for gateways on slow

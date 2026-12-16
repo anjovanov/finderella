@@ -12,7 +12,7 @@
 		videoCodecLabel
 	} from '$lib/data/media-format';
 	import { resolutionLabel } from '$lib/playback-quality';
-	import { formatRelative } from '$lib/data/time';
+	import { formatClock, formatRelative } from '$lib/data/time';
 	import type { ActiveStream } from '$lib/data/stats';
 	import PlatformLabel from './platform-label.svelte';
 	import PosterThumb from './poster-thumb.svelte';
@@ -33,14 +33,6 @@
 		return stream.durationSeconds ? Math.min(p, stream.durationSeconds) : p;
 	});
 	const fraction = $derived(stream.durationSeconds ? position / stream.durationSeconds : 0);
-
-	function clock(seconds: number): string {
-		const s = Math.max(0, Math.floor(seconds));
-		const h = Math.floor(s / 3600);
-		const m = Math.floor((s % 3600) / 60);
-		const sec = String(s % 60).padStart(2, '0');
-		return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
-	}
 
 	function resolution(width: number | null): string {
 		if (!width) return 'Unknown';
@@ -100,8 +92,8 @@
 					<div class="h-full rounded-full bg-primary" style:width="{fraction * 100}%"></div>
 				</div>
 				<div class="flex justify-between text-xs text-muted-foreground tabular-nums">
-					<span>{clock(position)}</span>
-					<span>{stream.durationSeconds ? clock(stream.durationSeconds) : '—'}</span>
+					<span>{formatClock(position)}</span>
+					<span>{stream.durationSeconds ? formatClock(stream.durationSeconds) : '—'}</span>
 				</div>
 			</div>
 
@@ -114,6 +106,10 @@
 				<dd class="truncate">{audioLine}</dd>
 				<dt class="text-muted-foreground">Subtitles</dt>
 				<dd class="truncate">{stream.subtitleLabel ?? 'Off'}</dd>
+				{#if stream.castDevice}
+					<dt class="text-muted-foreground">Casting to</dt>
+					<dd class="truncate">{stream.castDevice}</dd>
+				{/if}
 				<dt class="text-muted-foreground">Device</dt>
 				<dd class="truncate">{stream.device.name}</dd>
 				<dt class="text-muted-foreground">Bandwidth</dt>
