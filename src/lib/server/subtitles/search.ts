@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { posix } from 'node:path';
 import { db } from '$lib/server/db';
 import { episode, library, mediaFile, movie, season, series } from '$lib/server/db/schema';
+import { findEpisode, findMovie } from '$lib/server/catalog/lookup';
 import { log } from '$lib/server/log';
 import type { MediaFileRow } from '$lib/server/streaming/compat';
 import { searchGestdown } from './providers/gestdown';
@@ -72,17 +73,13 @@ export async function activeFilesFor(
 	episodeSlug?: string
 ): Promise<MediaFileRow[]> {
 	if (kind === 'movie') {
-		const row = await db.query.movie.findFirst({ where: eq(movie.slug, slug) });
+		const row = await findMovie(slug);
 		if (!row) return [];
 		return db.query.mediaFile.findMany({
 			where: and(eq(mediaFile.movieId, row.id), eq(mediaFile.status, 'active'))
 		});
 	}
-	const show = await db.query.series.findFirst({ where: eq(series.slug, slug) });
-	if (!show || !episodeSlug) return [];
-	const ep = await db.query.episode.findFirst({
-		where: and(eq(episode.seriesId, show.id), eq(episode.slug, episodeSlug))
-	});
+	const ep = episodeSlug && (await findEpisode(slug, episodeSlug));
 	if (!ep) return [];
 	return db.query.mediaFile.findMany({
 		where: and(eq(mediaFile.episodeId, ep.id), eq(mediaFile.status, 'active'))

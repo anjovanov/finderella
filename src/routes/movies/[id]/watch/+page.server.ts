@@ -1,5 +1,7 @@
-import { error } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
+import { resolve } from '$app/paths';
 import { getMovieBySlug } from '$lib/server/catalog';
+import { mergedInto } from '$lib/server/catalog/lookup';
 import { movieResumePosition, withProgress } from '$lib/server/progress';
 import { getPlaybackSettings, getSubtitleSettings } from '$lib/server/profile-settings';
 import { subtitleProvidersConfigured } from '$lib/server/subtitles/settings';
@@ -8,9 +10,14 @@ import { viewerProfileId } from '$lib/server/profiles';
 import { moreLikeThis, resolveRecommended } from '$lib/server/recommendations';
 import type { Movie } from '$lib/data/types';
 
-export const load: PageServerLoad = async ({ params, locals }) => {
+export const load: PageServerLoad = async ({ params, locals, url }) => {
 	const movie = await getMovieBySlug(params.id);
-	if (!movie) error(404, 'Movie not found');
+	if (!movie) {
+		// Read `url` only here: a dependency on it would re-run the load when a party starts.
+		const kept = await mergedInto('movie', params.id);
+		if (kept) redirect(307, resolve('/movies/[id]/watch', { id: kept }) + url.search);
+		error(404, 'Movie not found');
+	}
 	const profileId = viewerProfileId(locals);
 	const [resumeFrom, subtitleSettings, playbackSettings, providersConfigured, similar] =
 		await Promise.all([

@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-16
+
+**Duplicate titles are merged, and a Library health page** (migration `0038_merge_titles`: `title_alias`, `title_separation`).
+
+- **The same movie or show under two names is one title again.** Copies whose filenames give the same title and year were always one title, on any number of devices. Copies named differently (`Alien.mkv` and `Alien (1979).mkv`, `Fast & Furious` and `Fast and Furious`) became two titles with separate watch progress. Now, when TMDB gives both the same ID and their years and runtimes agree, they merge by themselves: files, watch progress, watchlists and history end up on the title that was added first. Existing duplicates merge the first time the updated server starts.
+- **Doubtful pairs wait for an administrator.** If the filenames name different years, the runtimes are far apart (The Office UK and US) or a runtime is unknown, both titles stay until you decide on **Admin → Library health**: **Merge** or **Keep separate**. A merge can be undone with **Split**.
+- Old links keep working: they lead to the title that was kept. A title somebody is watching is merged after they finish.
+- **Admin → Library health** reports what could be better in the library, across all devices. It never changes or deletes media:
+  - **Duplicates**: pairs to review, movies and episodes stored more than once (device, path, size, quality, which copy plays first, space used by the others) and the merged titles. Files that are identical are marked, because two devices may be sharing one drive.
+  - **Not identified**: titles TMDB has no match for. Duplicates are found through TMDB, so two copies of one of these can't be noticed automatically. It also shows titles whose file is gone.
+  - **Low resolution** (no copy in 720p or better), **Always transcoded** (no browser plays the format) and **Missing subtitles** (in the languages set on Admin → Subtitles).
+- Two different shows with the same name (Battlestar Galactica 1978 and 2003) still end up as one, because series are told apart by name only. Their copies are marked when the runtimes differ a lot.
+
 ## 2026-12-06
 
 **Video.js 10.8.0** (no schema change).

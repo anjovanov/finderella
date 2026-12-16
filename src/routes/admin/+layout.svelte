@@ -10,6 +10,7 @@
 		'/admin': 'Overview',
 		'/admin/statistics': 'Statistics',
 		'/admin/devices': 'Devices & Libraries',
+		'/admin/health': 'Library health',
 		'/admin/users': 'Users',
 		'/admin/subtitles': 'Subtitles',
 		'/admin/branding': 'Branding',

@@ -2,6 +2,7 @@ import { db } from '$lib/server/db';
 import { library } from '$lib/server/db/schema';
 import { log } from '$lib/server/log';
 import { getSiteSettings } from '$lib/server/site-settings';
+import { mergeDuplicateTitles } from '$lib/server/catalog/merge';
 import { scanDue } from '$lib/data/library-scanning';
 import { registry } from './registry';
 import { requestGatewayScans, requestScan, scanState } from './scan';
@@ -14,12 +15,14 @@ const RECONNECT_SCAN_DELAY_MS = 30_000;
 // module) on edits, and the old interval must not keep ticking beside the new one.
 const TIMER_KEY = '__finderellaScanScheduler';
 
-/** Start (or restart) the periodic-rescan tick. Called from `init`. */
+/** Start (or restart) the periodic tick: due rescans, and duplicates left to merge. Called from `init`. */
 export function startScanScheduler(): void {
 	const store = globalThis as Record<string, unknown>;
 	clearInterval(store[TIMER_KEY] as ReturnType<typeof setInterval> | undefined);
 	const timer = setInterval(() => {
 		void runScheduledScans().catch((err) => log.error({ err }, 'scheduled scans failed'));
+		// A duplicate that was being watched when metadata arrived merges once it's free.
+		void mergeDuplicateTitles().catch((err) => log.error({ err }, 'merging duplicates failed'));
 	}, TICK_MS);
 	timer.unref?.();
 	store[TIMER_KEY] = timer;

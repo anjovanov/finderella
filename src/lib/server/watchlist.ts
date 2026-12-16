@@ -2,6 +2,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { movie, series, watchlist } from '$lib/server/db/schema';
 import { getMoviesBySlugs, getSeriesBySlugs } from '$lib/server/catalog';
+import { findMovie, findSeries } from '$lib/server/catalog/lookup';
 import type { MediaItem } from '$lib/data/types';
 
 export type WatchlistKind = 'movie' | 'series';
@@ -35,10 +36,7 @@ export async function toggleWatchlist(
 	slug: string,
 	add: boolean
 ): Promise<boolean> {
-	const target =
-		kind === 'movie'
-			? await db.query.movie.findFirst({ where: eq(movie.slug, slug), columns: { id: true } })
-			: await db.query.series.findFirst({ where: eq(series.slug, slug), columns: { id: true } });
+	const target = kind === 'movie' ? await findMovie(slug) : await findSeries(slug);
 	if (!target) return false;
 	const idColumn = kind === 'movie' ? watchlist.movieId : watchlist.seriesId;
 	if (add) {

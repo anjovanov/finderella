@@ -1,15 +1,26 @@
-import { error } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
+import { resolve } from '$app/paths';
 import { flattenEpisodes } from '$lib/data';
 import { getSeriesBySlug } from '$lib/server/catalog';
+import { mergedInto } from '$lib/server/catalog/lookup';
+import { moveEpisodeSlug } from '$lib/server/catalog/parse';
 import { episodeResumePosition, withProgress } from '$lib/server/progress';
 import { getPlaybackSettings, getSubtitleSettings } from '$lib/server/profile-settings';
 import { subtitleProvidersConfigured } from '$lib/server/subtitles/settings';
 import type { PageServerLoad } from './$types';
 import { viewerProfileId } from '$lib/server/profiles';
 
-export const load: PageServerLoad = async ({ params, locals }) => {
+export const load: PageServerLoad = async ({ params, locals, url }) => {
 	const show = await getSeriesBySlug(params.id);
-	if (!show) error(404, 'Series not found');
+	if (!show) {
+		// Read `url` only here: a dependency on it would re-run the load when a party starts.
+		const kept = await mergedInto('series', params.id);
+		if (kept) {
+			const episode = moveEpisodeSlug(params.episode, kept);
+			redirect(307, resolve('/series/[id]/watch/[episode]', { id: kept, episode }) + url.search);
+		}
+		error(404, 'Series not found');
+	}
 	// The player's "More episodes" panel renders EpisodeCards from this `show`,
 	// so it needs the per-episode progress like the detail page does.
 	await withProgress(viewerProfileId(locals), [show]);

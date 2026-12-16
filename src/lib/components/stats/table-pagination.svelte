@@ -13,13 +13,21 @@
 		total,
 		perPage,
 		page,
-		noScroll = false
-	}: { total: number; perPage: number; page: number; noScroll?: boolean } = $props();
+		noScroll = false,
+		param = 'page'
+	}: {
+		total: number;
+		perPage: number;
+		page: number;
+		noScroll?: boolean;
+		/** Query parameter of this table, for a page with several. */
+		param?: string;
+	} = $props();
 
 	function go(next: number) {
 		const url = new URL(appPage.url);
-		if (next <= 1) url.searchParams.delete('page');
-		else url.searchParams.set('page', String(next));
+		if (next <= 1) url.searchParams.delete(param);
+		else url.searchParams.set(param, String(next));
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- same route, new query
 		void goto(url, { keepFocus: true, noScroll });
 	}

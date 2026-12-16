@@ -2,6 +2,7 @@ import { and, desc, eq, isNull, max, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { episode, mediaFile, movie, series, watchProgress } from '$lib/server/db/schema';
 import { bestMovieFile, getMovieBySlug, getSeriesBySlug } from '$lib/server/catalog';
+import { findEpisode, findMovie, findSeries } from '$lib/server/catalog/lookup';
 import { loadWatchlistKeys, watchlistKey } from '$lib/server/watchlist';
 import { continueTarget } from '$lib/data/episodes';
 import { inProgress, progressFraction } from '$lib/data/progress';
@@ -17,7 +18,7 @@ export async function saveProgress(input: {
 }): Promise<boolean> {
 	const now = new Date();
 	if (input.kind === 'movie') {
-		const row = await db.query.movie.findFirst({ where: eq(movie.slug, input.slug) });
+		const row = await findMovie(input.slug);
 		if (!row) return false;
 		await db
 			.insert(watchProgress)
@@ -43,18 +44,14 @@ export async function saveProgress(input: {
 		return true;
 	}
 	if (!input.episodeSlug) return false;
-	const seriesRow = await db.query.series.findFirst({ where: eq(series.slug, input.slug) });
-	if (!seriesRow) return false;
-	const episodeRow = await db.query.episode.findFirst({
-		where: and(eq(episode.seriesId, seriesRow.id), eq(episode.slug, input.episodeSlug))
-	});
+	const episodeRow = await findEpisode(input.slug, input.episodeSlug);
 	if (!episodeRow) return false;
 	await db
 		.insert(watchProgress)
 		.values({
 			profileId: input.profileId,
 			episodeId: episodeRow.id,
-			seriesId: seriesRow.id,
+			seriesId: episodeRow.seriesId,
 			positionSeconds: input.positionSeconds,
 			durationSeconds: input.durationSeconds,
 			updatedAt: now
@@ -83,7 +80,7 @@ export async function movieWatchState(
 	slug: string
 ): Promise<WatchState | null> {
 	if (!profileId) return null;
-	const row = await db.query.movie.findFirst({ where: eq(movie.slug, slug) });
+	const row = await findMovie(slug);
 	if (!row) return null;
 	const progress = await db.query.watchProgress.findFirst({
 		where: and(eq(watchProgress.profileId, profileId), eq(watchProgress.movieId, row.id))
@@ -107,11 +104,7 @@ export async function episodeResumePosition(
 	episodeSlug: string
 ): Promise<number | null> {
 	if (!profileId) return null;
-	const seriesRow = await db.query.series.findFirst({ where: eq(series.slug, seriesSlug) });
-	if (!seriesRow) return null;
-	const episodeRow = await db.query.episode.findFirst({
-		where: and(eq(episode.seriesId, seriesRow.id), eq(episode.slug, episodeSlug))
-	});
+	const episodeRow = await findEpisode(seriesSlug, episodeSlug);
 	if (!episodeRow) return null;
 	const progress = await db.query.watchProgress.findFirst({
 		where: and(eq(watchProgress.profileId, profileId), eq(watchProgress.episodeId, episodeRow.id))
@@ -175,7 +168,7 @@ export async function dismissProgress(
 ): Promise<boolean> {
 	const now = new Date();
 	if (kind === 'movie') {
-		const row = await db.query.movie.findFirst({ where: eq(movie.slug, slug) });
+		const row = await findMovie(slug);
 		if (!row) return false;
 		await db
 			.update(watchProgress)
@@ -183,7 +176,7 @@ export async function dismissProgress(
 			.where(and(eq(watchProgress.profileId, profileId), eq(watchProgress.movieId, row.id)));
 		return true;
 	}
-	const seriesRow = await db.query.series.findFirst({ where: eq(series.slug, slug) });
+	const seriesRow = await findSeries(slug);
 	if (!seriesRow) return false;
 	await db
 		.update(watchProgress)
@@ -210,7 +203,7 @@ export async function markWatched(
 ): Promise<boolean> {
 	const now = new Date();
 	if (target.kind === 'movie') {
-		const row = await db.query.movie.findFirst({ where: eq(movie.slug, target.slug) });
+		const row = await findMovie(target.slug);
 		if (!row) return false;
 		const file = await bestMovieFile(row.id);
 		const seconds = finishedSeconds(file?.durationMs, row.runtimeMinutes);
@@ -235,11 +228,7 @@ export async function markWatched(
 			});
 		return true;
 	}
-	const seriesRow = await db.query.series.findFirst({ where: eq(series.slug, target.slug) });
-	if (!seriesRow) return false;
-	const episodeRow = await db.query.episode.findFirst({
-		where: and(eq(episode.seriesId, seriesRow.id), eq(episode.slug, target.episodeSlug))
-	});
+	const episodeRow = await findEpisode(target.slug, target.episodeSlug);
 	if (!episodeRow) return false;
 	const [file] = await db
 		.select({ durationMs: max(mediaFile.durationMs) })
@@ -251,7 +240,7 @@ export async function markWatched(
 		.values({
 			profileId,
 			episodeId: episodeRow.id,
-			seriesId: seriesRow.id,
+			seriesId: episodeRow.seriesId,
 			positionSeconds: seconds,
 			durationSeconds: seconds,
 			updatedAt: now

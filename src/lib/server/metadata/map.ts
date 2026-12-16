@@ -222,13 +222,17 @@ export function pickBestMatch<T extends MatchCandidate>(
  */
 export function scanTitleFromSlug(slug: string, kind: 'movie' | 'series'): string {
 	const words = slug.split('-').filter(Boolean);
-	if (kind === 'movie' && words.length > 1) {
-		const tail = Number(words.at(-1));
-		if (/^\d{4}$/.test(words.at(-1)!) && tail >= 1888 && tail <= new Date().getFullYear() + 2) {
-			words.pop();
-		}
-	}
+	if (kind === 'movie' && yearFromSlug(slug) !== undefined) words.pop();
 	return words.join(' ');
+}
+
+/** The release year a movie slug ends in, when the filename (or its folder) carried one. */
+export function yearFromSlug(slug: string): number | undefined {
+	const words = slug.split('-').filter(Boolean);
+	const tail = words.at(-1);
+	if (words.length < 2 || !tail || !/^\d{4}$/.test(tail)) return undefined;
+	const year = Number(tail);
+	return year >= 1888 && year <= new Date().getFullYear() + 2 ? year : undefined;
 }
 
 // ---------- networks / studios ----------

@@ -1036,6 +1036,9 @@ msgstr "Adding…"
 #: src/routes/admin/devices/+page.svelte
 #: src/routes/admin/devices/+page.svelte
 #: src/routes/admin/devices/+page.svelte
+#: src/routes/admin/health/+page.svelte
+#: src/routes/admin/health/+page.svelte
+#: src/routes/admin/health/+page.svelte
 #: src/routes/admin/settings/+page.svelte
 #: src/routes/admin/users/+page.svelte
 #: src/routes/admin/users/+page.svelte
@@ -1097,6 +1100,7 @@ msgid "Event"
 msgstr "Event"
 
 #: src/lib/components/devices/activity-log.svelte
+#: src/lib/components/health/issue-table.svelte
 #: src/lib/components/stats/active-stream-card.svelte
 #: src/routes/admin/statistics/libraries/+page.svelte
 msgid "Device"
@@ -1748,6 +1752,7 @@ msgstr "Video"
 msgid "Audio"
 msgstr "Audio"
 
+#: src/lib/components/health/unidentified-titles.svelte
 #: src/lib/components/media/media-format-tooltip.svelte
 msgid "File"
 msgstr "File"
@@ -2049,6 +2054,9 @@ msgstr "User"
 msgid "Date"
 msgstr "Date"
 
+#: src/lib/components/health/issue-table.svelte
+#: src/lib/components/health/merged-titles.svelte
+#: src/lib/components/health/unidentified-titles.svelte
 #: src/lib/components/stats/history-table.svelte
 #: src/routes/admin/subtitles/+page.svelte
 msgid "Title"
@@ -2495,6 +2503,7 @@ msgstr "Accounts"
 msgid "Role"
 msgstr "Role"
 
+#: src/lib/components/health/unidentified-titles.svelte
 #: src/routes/admin/users/+page.svelte
 msgid "Status"
 msgstr "Status"
@@ -3628,6 +3637,7 @@ msgstr "Sidebar"
 msgid "Displays the mobile sidebar."
 msgstr "Displays the mobile sidebar."
 
+#: src/routes/admin/health/+page.svelte
 #: src/routes/admin/statistics/libraries/+page.svelte
 msgid "Resolution"
 msgstr "Resolution"
@@ -3671,6 +3681,7 @@ msgstr "Titles"
 msgid "Seasons / episodes"
 msgstr "Seasons / episodes"
 
+#: src/lib/components/health/issue-table.svelte
 #: src/routes/admin/statistics/libraries/+page.svelte
 msgid "Size"
 msgstr "Size"
@@ -3865,6 +3876,7 @@ msgid_plural "# movies"
 msgstr[0] "# movie"
 msgstr[1] "# movies"
 
+#: src/lib/components/health/issue-table.svelte
 #: src/lib/components/media/episodes-panel.svelte
 #: src/lib/data/playback-settings.ts
 #: src/routes/admin/settings/+page.svelte
@@ -3898,6 +3910,7 @@ msgstr[0] "# library"
 msgstr[1] "# libraries"
 
 #: src/lib/components/devices/library-row.svelte
+#: src/lib/components/health/unidentified-titles.svelte
 #: src/lib/components/setup/step-libraries.svelte
 #: src/lib/components/setup/step-libraries.svelte
 #: src/routes/admin/+page.svelte
@@ -5366,3 +5379,362 @@ msgstr[1] "# folders added. Their titles show up on the home page as the scans f
 #: src/routes/admin/devices/+page.svelte
 msgid "Its libraries and files are removed from this server. The gateway on the device stops and forgets this server, right away or the next time it connects; your media and everything else on the device stay as they are. Pair it again to bring it back."
 msgstr "Its libraries and files are removed from this server. The gateway on the device stops and forgets this server, right away or the next time it connects; your media and everything else on the device stay as they are. Pair it again to bring it back."
+
+#: src/lib/data/library-health.ts
+msgid "The filenames name different years."
+msgstr "The filenames name different years."
+
+#: src/lib/data/library-health.ts
+msgid "The runtimes are too far apart."
+msgstr "The runtimes are too far apart."
+
+#: src/lib/data/library-health.ts
+msgid "A runtime is unknown, so the two can’t be compared."
+msgstr "A runtime is unknown, so the two can’t be compared."
+
+#: src/lib/data/library-health.ts
+msgid "Merges by itself within a few minutes, once nobody is watching it."
+msgstr "Merges by itself within a few minutes, once nobody is watching it."
+
+#: src/lib/data/library-health.ts
+msgid "You keep these two separate."
+msgstr "You keep these two separate."
+
+#: src/lib/components/admin-sidebar.svelte
+#: src/routes/admin/+layout.svelte
+#: src/routes/admin/health/+page.svelte
+#: src/routes/admin/health/+page.svelte
+#: src/routes/admin/health/+page.svelte
+msgid "Library health"
+msgstr "Library health"
+
+#: src/routes/admin/health/+page.svelte
+msgid "Duplicates"
+msgstr "Duplicates"
+
+#: src/routes/admin/health/+page.svelte
+msgid "# title needs your review"
+msgid_plural "# titles need your review"
+msgstr[0] "# title needs your review"
+msgstr[1] "# titles need your review"
+
+#. 0: formatBytes(group.spareBytes)
+#. 0: formatBytes(data.counts.spareBytes)
+#: src/lib/components/health/extra-copies.svelte
+#: src/routes/admin/health/+page.svelte
+msgid "{0} in extra copies"
+msgstr "{0} in extra copies"
+
+#: src/routes/admin/health/+page.svelte
+msgid "Nothing to clean up"
+msgstr "Nothing to clean up"
+
+#: src/routes/admin/health/+page.svelte
+#: src/routes/admin/health/+page.svelte
+msgid "Low resolution"
+msgstr "Low resolution"
+
+#: src/routes/admin/health/+page.svelte
+msgid "No copy in 720p or better"
+msgstr "No copy in 720p or better"
+
+#: src/routes/admin/health/+page.svelte
+#: src/routes/admin/health/+page.svelte
+msgid "Always transcoded"
+msgstr "Always transcoded"
+
+#: src/routes/admin/health/+page.svelte
+msgid "No browser plays them as they are"
+msgstr "No browser plays them as they are"
+
+#: src/routes/admin/health/+page.svelte
+#: src/routes/admin/health/+page.svelte
+msgid "Missing subtitles"
+msgstr "Missing subtitles"
+
+#: src/routes/admin/health/+page.svelte
+#: src/routes/admin/health/+page.svelte
+msgid "No languages chosen"
+msgstr "No languages chosen"
+
+#: src/routes/admin/health/+page.svelte
+msgid "Duplicates and files that could be better, across all your devices. Nothing on this page changes or deletes your media."
+msgstr "Duplicates and files that could be better, across all your devices. Nothing on this page changes or deletes your media."
+
+#: src/routes/admin/health/+page.svelte
+msgid "Titles without a copy in 720p or better. A better copy on any device takes over by itself."
+msgstr "Titles without a copy in 720p or better. A better copy on any device takes over by itself."
+
+#: src/routes/admin/health/+page.svelte
+msgid "Everything is in 720p or better"
+msgstr "Everything is in 720p or better"
+
+#: src/routes/admin/health/+page.svelte
+msgid "Titles show up here when their best copy is smaller than that."
+msgstr "Titles show up here when their best copy is smaller than that."
+
+#: src/routes/admin/health/+page.svelte
+msgid "No browser can play these formats, so the device converts them during every play. H.264 video with AAC audio avoids that."
+msgstr "No browser can play these formats, so the device converts them during every play. H.264 video with AAC audio avoids that."
+
+#: src/routes/admin/health/+page.svelte
+msgid "Format"
+msgstr "Format"
+
+#: src/routes/admin/health/+page.svelte
+msgid "Nothing needs converting every time"
+msgstr "Nothing needs converting every time"
+
+#: src/routes/admin/health/+page.svelte
+msgid "Some browsers may still need a conversion for formats they don’t support."
+msgstr "Some browsers may still need a conversion for formats they don’t support."
+
+#: src/routes/admin/health/+page.svelte
+msgid "Titles whose best copy has no subtitles in a language you want. Image subtitles (PGS, VobSub) can’t be shown in a browser and don’t count."
+msgstr "Titles whose best copy has no subtitles in a language you want. Image subtitles (PGS, VobSub) can’t be shown in a browser and don’t count."
+
+#: src/routes/admin/health/+page.svelte
+msgid "Missing"
+msgstr "Missing"
+
+#: src/routes/admin/health/+page.svelte
+msgid "No subtitles are missing"
+msgstr "No subtitles are missing"
+
+#: src/routes/admin/health/+page.svelte
+msgid "Every title has subtitles in the languages you want."
+msgstr "Every title has subtitles in the languages you want."
+
+#: src/routes/admin/health/+page.svelte
+msgid "Choose the languages you want on the Subtitles page."
+msgstr "Choose the languages you want on the Subtitles page."
+
+#: src/routes/admin/health/+page.svelte
+msgid "Subtitles <0/>"
+msgstr "Subtitles <0/>"
+
+#. 0: merge.target.title
+#: src/routes/admin/health/+page.svelte
+msgid "Merge both copies of {0}?"
+msgstr "Merge both copies of {0}?"
+
+#: src/routes/admin/health/+page.svelte
+msgid "They become one title with all files. Watch progress, watchlists and history are combined; where someone has progress on both, the most recent one counts. You can split them again later."
+msgstr "They become one title with all files. Watch progress, watchlists and history are combined; where someone has progress on both, the most recent one counts. You can split them again later."
+
+#: src/routes/admin/health/+page.svelte
+msgid "Merge"
+msgstr "Merge"
+
+#. 0: separate.target.title
+#: src/routes/admin/health/+page.svelte
+msgid "Keep both {0} titles?"
+msgstr "Keep both {0} titles?"
+
+#: src/routes/admin/health/+page.svelte
+msgid "Viewers keep seeing two titles, and they are never merged automatically. You can still merge them here later."
+msgstr "Viewers keep seeing two titles, and they are never merged automatically. You can still merge them here later."
+
+#: src/lib/components/health/duplicate-pairs.svelte
+#: src/routes/admin/health/+page.svelte
+msgid "Keep separate"
+msgstr "Keep separate"
+
+#. 0: split.target.title
+#: src/routes/admin/health/+page.svelte
+msgid "Split {0} again?"
+msgstr "Split {0} again?"
+
+#: src/routes/admin/health/+page.svelte
+msgid "Files with the old name become a title of their own, and the two stay separate. Watch progress and watchlist entries stay with the title you keep here, except on episodes only the other one has."
+msgstr "Files with the old name become a title of their own, and the two stay separate. Watch progress and watchlist entries stay with the title you keep here, except on episodes only the other one has."
+
+#: src/lib/components/health/merged-titles.svelte
+#: src/routes/admin/health/+page.svelte
+msgid "Split"
+msgstr "Split"
+
+#: src/routes/admin/health/+page.server.ts
+msgid "Pick two titles to merge"
+msgstr "Pick two titles to merge"
+
+#: src/routes/admin/health/+page.server.ts
+#: src/routes/admin/health/+page.server.ts
+msgid "Someone is watching this right now. Try again when they’re done."
+msgstr "Someone is watching this right now. Try again when they’re done."
+
+#: src/routes/admin/health/+page.server.ts
+#: src/routes/admin/health/+page.server.ts
+msgid "These titles have changed. Reload the page and try again."
+msgstr "These titles have changed. Reload the page and try again."
+
+#: src/routes/admin/health/+page.server.ts
+msgid "Pick two titles to keep separate"
+msgstr "Pick two titles to keep separate"
+
+#: src/routes/admin/health/+page.server.ts
+msgid "Pick a merged title to split"
+msgstr "Pick a merged title to split"
+
+#: src/routes/admin/health/+page.server.ts
+msgid "There is nothing to split: the remaining files all have the same name."
+msgstr "There is nothing to split: the remaining files all have the same name."
+
+#: src/routes/admin/health/+page.server.ts
+msgid "This title has changed. Reload the page and try again."
+msgstr "This title has changed. Reload the page and try again."
+
+#: src/lib/components/health/duplicate-pairs.svelte
+msgid "Unknown runtime"
+msgstr "Unknown runtime"
+
+#: src/lib/components/health/duplicate-pairs.svelte
+msgid "and # more file"
+msgid_plural "and # more files"
+msgstr[0] "and # more file"
+msgstr[1] "and # more files"
+
+#: src/lib/components/health/duplicate-pairs.svelte
+msgid "Same title, listed twice"
+msgstr "Same title, listed twice"
+
+#: src/lib/components/health/duplicate-pairs.svelte
+msgid "TMDB gives both the same ID. Clear cases merge by themselves; these need your decision."
+msgstr "TMDB gives both the same ID. Clear cases merge by themselves; these need your decision."
+
+#: src/lib/components/health/duplicate-pairs.svelte
+msgid "<0/> Merge"
+msgstr "<0/> Merge"
+
+#: src/lib/components/health/duplicate-pairs.svelte
+msgid "Needs review"
+msgstr "Needs review"
+
+#: src/lib/components/health/duplicate-pairs.svelte
+msgid "Merging soon"
+msgstr "Merging soon"
+
+#: src/lib/components/health/duplicate-pairs.svelte
+msgid "Kept separate"
+msgstr "Kept separate"
+
+#: src/lib/components/health/duplicate-pairs.svelte
+msgid "Added first"
+msgstr "Added first"
+
+#: src/lib/components/health/duplicate-pairs.svelte
+msgid "Added later"
+msgstr "Added later"
+
+#: src/lib/components/health/extra-copies.svelte
+msgid "Extra copies"
+msgstr "Extra copies"
+
+#: src/lib/components/health/extra-copies.svelte
+msgid "No extra copies"
+msgstr "No extra copies"
+
+#: src/lib/components/health/extra-copies.svelte
+msgid "Every movie and episode is stored once."
+msgstr "Every movie and episode is stored once."
+
+#: src/lib/components/health/extra-copies.svelte
+msgid "(offline)"
+msgstr "(offline)"
+
+#: src/lib/components/health/extra-copies.svelte
+msgid "Plays first"
+msgstr "Plays first"
+
+#: src/lib/components/health/extra-copies.svelte
+msgid "Identical file"
+msgstr "Identical file"
+
+#: src/lib/components/health/extra-copies.svelte
+msgid "Identical files can be one file on a drive your devices share. Check before you delete one."
+msgstr "Identical files can be one file on a drive your devices share. Check before you delete one."
+
+#: src/lib/components/health/extra-copies.svelte
+msgid "The runtimes differ a lot: these may be different cuts, or different titles with the same name."
+msgstr "The runtimes differ a lot: these may be different cuts, or different titles with the same name."
+
+#: src/lib/components/health/merged-titles.svelte
+msgid "Merged titles"
+msgstr "Merged titles"
+
+#: src/lib/components/health/merged-titles.svelte
+msgid "Files with the old name now belong to the title on the left, and old links lead there."
+msgstr "Files with the old name now belong to the title on the left, and old links lead there."
+
+#: src/lib/components/health/merged-titles.svelte
+msgid "Actions"
+msgstr "Actions"
+
+#: src/lib/components/health/merged-titles.svelte
+msgid "Old name"
+msgstr "Old name"
+
+#: src/lib/components/health/merged-titles.svelte
+msgid "Merged"
+msgstr "Merged"
+
+#: src/lib/components/health/merged-titles.svelte
+msgid "Automatically"
+msgstr "Automatically"
+
+#: src/lib/components/health/merged-titles.svelte
+msgid "By an administrator"
+msgstr "By an administrator"
+
+#: src/lib/components/health/unidentified-titles.svelte
+#: src/routes/admin/health/+page.svelte
+msgid "Not identified"
+msgstr "Not identified"
+
+#: src/routes/admin/health/+page.svelte
+msgid "TMDB has no match"
+msgstr "TMDB has no match"
+
+#: src/routes/admin/health/+page.svelte
+msgid "No TMDB key set"
+msgstr "No TMDB key set"
+
+#: src/lib/data/library-health.ts
+msgid "Not found on TMDB"
+msgstr "Not found on TMDB"
+
+#: src/lib/data/library-health.ts
+msgid "Not searched yet"
+msgstr "Not searched yet"
+
+#: src/lib/data/library-health.ts
+msgid "File is gone"
+msgstr "File is gone"
+
+#: src/lib/components/health/unidentified-titles.svelte
+msgid "Duplicates are recognised by their TMDB match, so two copies of one of these titles can show up twice for viewers. Name the file “Title (Year)” to have it searched again after the next scan."
+msgstr "Duplicates are recognised by their TMDB match, so two copies of one of these titles can show up twice for viewers. Name the file “Title (Year)” to have it searched again after the next scan."
+
+#: src/lib/components/health/unidentified-titles.svelte
+msgid "Titles can’t be identified without one. Add it in <0>Site settings</0>."
+msgstr "Titles can’t be identified without one. Add it in <0>Site settings</0>."
+
+#: src/lib/components/health/unidentified-titles.svelte
+msgid "No TMDB key is set"
+msgstr "No TMDB key is set"
+
+#: src/lib/components/health/unidentified-titles.svelte
+msgid "Every title is identified"
+msgstr "Every title is identified"
+
+#: src/lib/components/health/unidentified-titles.svelte
+msgid "Titles show up here when TMDB has no match for their filename."
+msgstr "Titles show up here when TMDB has no match for their filename."
+
+#: src/lib/components/health/unidentified-titles.svelte
+msgid "“File is gone”: the last scan didn’t find it, because it was renamed, moved or deleted. Viewers still see the title until the file comes back or its library is removed."
+msgstr "“File is gone”: the last scan didn’t find it, because it was renamed, moved or deleted. Viewers still see the title until the file comes back or its library is removed."
+
+#: src/lib/components/health/extra-copies.svelte
+msgid "Viewers see each of these once. Playback prefers a copy that browsers play directly, then the highest resolution, among the devices that are connected. Which copies to keep is up to you: delete them on the device."
+msgstr "Viewers see each of these once. Playback prefers a copy that browsers play directly, then the highest resolution, among the devices that are connected. Which copies to keep is up to you: delete them on the device."

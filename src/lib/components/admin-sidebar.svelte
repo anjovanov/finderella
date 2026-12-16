@@ -8,6 +8,7 @@
 		ArrowLeft01Icon,
 		DashboardSquare01Icon,
 		HardDriveIcon,
+		HealthIcon,
 		PaintBoardIcon,
 		Settings01Icon,
 		SubtitleIcon,
@@ -27,6 +28,12 @@
 			href: resolve('/admin/devices'),
 			label: 'Devices & Libraries',
 			icon: HardDriveIcon,
+			exact: false
+		},
+		{
+			href: resolve('/admin/health'),
+			label: 'Library health',
+			icon: HealthIcon,
 			exact: false
 		},
 		{ href: resolve('/admin/users'), label: 'Users', icon: UserGroupIcon, exact: false },

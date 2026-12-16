@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { isSampleFile, parseEpisodePath, parseMoviePath, slugify, themeFromSlug } from './parse';
+import {
+	episodeSlug,
+	isSampleFile,
+	moveEpisodeSlug,
+	movieSlug,
+	parseEpisodePath,
+	parseMoviePath,
+	slugify,
+	themeFromSlug
+} from './parse';
 
 describe('parseMoviePath', () => {
 	it('parses "Title (Year)" naming', () => {
@@ -246,5 +255,18 @@ describe('slugify / theme', () => {
 		expect(theme.hue).toBeLessThan(360);
 		expect(theme.hue2).toBeGreaterThanOrEqual(0);
 		expect(theme.hue2).toBeLessThan(360);
+	});
+});
+
+describe('slugs', () => {
+	it('files a movie under its title and year', () => {
+		expect(movieSlug('Alien (1979)/Alien (1979).mkv')).toBe('alien-1979');
+		expect(movieSlug('Alien.mkv')).toBe('alien');
+	});
+
+	it('moves an episode slug to another series', () => {
+		expect(moveEpisodeSlug('the-office-us-s1e12', 'the-office')).toBe('the-office-s1e12');
+		expect(moveEpisodeSlug(episodeSlug('s1e1-show', 2, 3), 'x')).toBe('x-s2e3');
+		expect(moveEpisodeSlug('not-an-episode', 'x')).toBe('not-an-episode');
 	});
 });

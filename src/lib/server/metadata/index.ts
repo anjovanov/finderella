@@ -4,6 +4,7 @@ import { collection, episode, movie, season, series, studio } from '$lib/server/
 import { log } from '$lib/server/log';
 import { queueAutoSubtitleDownload } from '$lib/server/subtitles/bulk';
 import { invalidateCatalogCaches } from '$lib/server/catalog/caches';
+import { mergeDuplicateTitles } from '$lib/server/catalog/merge';
 import type { CastMember } from '$lib/data/types';
 import { maskSecret } from '$lib/data/secrets';
 import {
@@ -495,6 +496,8 @@ export async function enrichPending(opts: { force?: boolean } = {}): Promise<voi
 			next = queued;
 		}
 		completed = true;
+		// Titles filed under different names now share a tmdb id.
+		await mergeDuplicateTitles().catch((err) => log.error({ err }, 'merging duplicates failed'));
 	} finally {
 		running = false;
 		queued = null;

@@ -12,3 +12,6 @@ const globals = globalThis as { __finderellaPostgres?: postgres.Sql };
 const client = (globals.__finderellaPostgres ??= postgres(env.DATABASE_URL));
 
 export const db = drizzle(client, { schema });
+
+/** `db` or an open transaction, for helpers that run in either. */
+export type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];

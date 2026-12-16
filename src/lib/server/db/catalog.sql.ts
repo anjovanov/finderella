@@ -1,10 +1,12 @@
 import { relations } from 'drizzle-orm';
 import type { CastMember } from '$lib/data/types';
 import {
+	boolean,
 	date,
 	integer,
 	jsonb,
 	pgTable,
+	primaryKey,
 	real,
 	smallint,
 	text,
@@ -200,6 +202,42 @@ export const episode = pgTable(
 		metadataUpdatedAt: timestamp('metadata_updated_at', { withTimezone: true })
 	},
 	(t) => [unique().on(t.seriesId, t.slug)]
+);
+
+/**
+ * The old slug of a title that was merged into another one (same TMDB id,
+ * different filenames: $lib/server/catalog/merge). Ingest resolves filenames
+ * through it, so a rescan doesn't recreate the duplicate, and old links
+ * redirect. Exactly one of movieId / seriesId is set, matching `kind`.
+ */
+export const titleAlias = pgTable(
+	'title_alias',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		kind: text('kind', { enum: ['movie', 'series'] }).notNull(),
+		slug: text('slug').notNull(),
+		movieId: uuid('movie_id').references(() => movie.id, { onDelete: 'cascade' }),
+		seriesId: uuid('series_id').references(() => series.id, { onDelete: 'cascade' }),
+		/** Merged by the hub itself; false = an admin pressed Merge. */
+		automatic: boolean('automatic').notNull(),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [unique().on(t.kind, t.slug)]
+);
+
+/**
+ * Two titles with the same TMDB id that an admin keeps separate. By slug, not
+ * id: a title pruned and scanned again stays separate. `slugA` sorts first.
+ */
+export const titleSeparation = pgTable(
+	'title_separation',
+	{
+		kind: text('kind', { enum: ['movie', 'series'] }).notNull(),
+		slugA: text('slug_a').notNull(),
+		slugB: text('slug_b').notNull(),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [primaryKey({ columns: [t.kind, t.slugA, t.slugB] })]
 );
 
 export const movieRelations = relations(movie, ({ one }) => ({

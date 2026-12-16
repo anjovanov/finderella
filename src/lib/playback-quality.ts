@@ -43,6 +43,10 @@ export const MAX_TRANSCODE_WIDTH = 3840;
 /** Cropped "1080p" files are often 1900-ish wide; treat ≥85% of a rung as that rung. */
 const RUNG_TOLERANCE = 0.85;
 
+/** Frames below both are less than 720p; the height keeps 4:3 video (960×720) out of it. */
+export const HD_MIN_WIDTH = 1280 * RUNG_TOLERANCE;
+export const HD_MIN_HEIGHT = 720 * RUNG_TOLERANCE;
+
 export function isQualityId(value: unknown): value is QualityId {
 	return typeof value === 'string' && (QUALITY_IDS as readonly string[]).includes(value);
 }

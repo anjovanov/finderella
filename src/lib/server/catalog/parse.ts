@@ -116,6 +116,23 @@ export function slugify(text: string): string {
 	);
 }
 
+/** The slug ingest files a movie under: title plus the year its path carries, if any. */
+export function movieSlug(relPath: string): string {
+	const parsed = parseMoviePath(relPath);
+	return slugify(parsed.year ? `${parsed.title}-${parsed.year}` : parsed.title);
+}
+
+/** An episode's slug: the series' own slug plus its number ("severance-s1e4"). */
+export function episodeSlug(seriesSlug: string, season: number, episode: number): string {
+	return `${seriesSlug}-s${season}e${episode}`;
+}
+
+/** The slug an episode has once it belongs to the series `seriesSlug` (titles that were merged or split). */
+export function moveEpisodeSlug(slug: string, seriesSlug: string): string {
+	const marker = /-s\d+e\d+$/.exec(slug);
+	return marker ? `${seriesSlug}${marker[0]}` : slug;
+}
+
 /** Deterministic gradient hues from a slug — same trick as the mock PosterArt data. */
 export function themeFromSlug(slug: string): { hue: number; hue2: number } {
 	let hash = 0;

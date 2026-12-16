@@ -24,7 +24,9 @@ export const CONTENT_TYPES: Record<string, string> = {
  * Unknown codecs (gateway had no ffprobe) are given the benefit of the doubt
  * for browser-native containers — playback simply fails client-side if not.
  */
-export function isDirectPlayable(file: MediaFileRow): boolean {
+export function isDirectPlayable(
+	file: Pick<MediaFileRow, 'container' | 'videoCodec' | 'audioCodec'>
+): boolean {
 	const container = file.container.toLowerCase();
 	if (MP4_CONTAINERS.has(container)) {
 		if (!file.videoCodec) return true; // unprobed: assume yes for mp4
@@ -35,6 +37,22 @@ export function isDirectPlayable(file: MediaFileRow): boolean {
 		return WEBM_VIDEO.has(file.videoCodec) && (!file.audioCodec || WEBM_AUDIO.has(file.audioCodec));
 	}
 	return false;
+}
+
+/**
+ * Copies of one title in the order playback prefers them: playable as-is
+ * first, then the highest resolution, then the highest bitrate.
+ */
+export function rankFiles<
+	T extends Pick<MediaFileRow, 'container' | 'videoCodec' | 'audioCodec' | 'height' | 'bitrate'>
+>(files: T[]): T[] {
+	return files.toSorted((a, b) => {
+		const direct = Number(isDirectPlayable(b)) - Number(isDirectPlayable(a));
+		if (direct !== 0) return direct;
+		const height = (b.height ?? 0) - (a.height ?? 0);
+		if (height !== 0) return height;
+		return (b.bitrate ?? 0) - (a.bitrate ?? 0);
+	});
 }
 
 export function contentTypeFor(file: MediaFileRow): string {
