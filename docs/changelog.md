@@ -13,6 +13,10 @@
   - **Low resolution** (no copy in 720p or better), **Always transcoded** (no browser plays the format) and **Missing subtitles** (in the languages set on Admin → Subtitles).
 - Two different shows with the same name (Battlestar Galactica 1978 and 2003) still end up as one, because series are told apart by name only. Their copies are marked when the runtimes differ a lot.
 
+**Continue watching shows the episode's image** (no schema change).
+
+- On the home page, a series tile in **Continue watching** shows the image of the episode it plays, the same one as on the series page, instead of the series' backdrop. An episode without an image keeps the backdrop.
+
 ## 2026-12-06
 
 **Video.js 10.8.0** (no schema change).
