@@ -366,6 +366,48 @@ describe('CastController', () => {
 		expect(flushed).toEqual([]);
 	});
 
+	it("never hands one profile's position to the next one", async () => {
+		const switched = await playing(film);
+		switched.tv.tick(700);
+		switched.cast.setProfile('p2');
+		await settle();
+		expect(switched.cast.takeHandoff(film)).toBeNull();
+
+		const stopped = await playing(film);
+		stopped.tv.tick(700);
+		await stopped.cast.stop();
+		stopped.cast.setProfile('p2');
+		expect(stopped.cast.takeHandoff(film)).toBeNull();
+	});
+
+	it('is released for a watch party: saved, stopped, and nothing handed over', async () => {
+		const { cast, tv, stopped, flushed, storage } = await playing(film);
+		tv.tick(700);
+		await cast.release();
+		expect(cast).toMatchObject({ connected: false, title: null, status: 'idle' });
+		expect(flushed).toEqual(['film']);
+		expect(stopped).toEqual(['sid1']);
+		expect(storage.size).toBe(0);
+		expect(cast.takeHandoff(film)).toBeNull();
+	});
+
+	it('is released while a title is still opening, or with nothing on', async () => {
+		const opening = setup();
+		await opening.cast.connect();
+		opening.cast.play(film, 0, viewer());
+		await opening.cast.release();
+		await settle();
+		expect(opening.cast.connected).toBe(false);
+		expect(opening.stopped).toEqual(['sid1']);
+		expect(opening.tv.loads).toHaveLength(0);
+
+		const idle = setup();
+		await idle.cast.release();
+		await idle.cast.connect();
+		await idle.cast.release();
+		expect(idle.cast).toMatchObject({ connected: false, status: 'idle' });
+	});
+
 	it('saves the position when the viewer stops casting', async () => {
 		const { cast, flushed } = await playing(film);
 		await cast.stop();

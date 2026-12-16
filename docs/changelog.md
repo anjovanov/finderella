@@ -10,6 +10,7 @@
 - The hub must be reachable over HTTPS from the TV. MKV, HEVC and 4K titles are converted to 1080p on the device that stores them. Requirements and limits are in [casting.md](casting.md), including how to mirror the screen with Miracast, which browsers can't start.
 - Google's Cast script is loaded from `gstatic.com` only once somebody presses Cast.
 - The admin activity monitor shows which TV a stream is cast to.
+- Watch parties play in the browser: the Cast and AirPlay buttons are hidden in one, and joining a party stops a cast that is still running.
 - Built against simulated TVs; not yet tried on real Cast or AirPlay devices.
 
 **Duplicate titles are merged, and a Library health page** (migration `0038_merge_titles`: `title_alias`, `title_separation`).

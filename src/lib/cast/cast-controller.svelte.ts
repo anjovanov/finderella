@@ -200,6 +200,18 @@ export class CastController {
 	}
 
 	/**
+	 * Stop the TV because something else takes over: a watch party, or another
+	 * profile. Unlike `stop`, the local player doesn't carry on where the TV was.
+	 */
+	async release(): Promise<void> {
+		this.#handoff = null;
+		if (!this.connected) return;
+		// Finished first: only a title that is still on is handed over.
+		this.#finish();
+		await this.stop();
+	}
+
+	/**
 	 * Take a cast back after a reload. Loads Google's script without a click, which
 	 * is fine here: this tab was casting, so the viewer already chose to.
 	 */
@@ -229,7 +241,7 @@ export class CastController {
 		if (!changed) return;
 		// Without its last save: the hub has switched already and would store it for the new profile.
 		this.#reporter = null;
-		void this.stop();
+		void this.release();
 	}
 
 	#ready(): Promise<cast.framework.CastContext> {

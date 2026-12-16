@@ -956,6 +956,9 @@
 		webkitCurrentPlaybackTargetIsWireless?: boolean;
 	};
 	let onAirPlayTv = $state(false);
+	// Not offered in a watch party: a TV that lags or pauses would hold everyone up.
+	// One that was already on keeps its button, which is the way to turn it off.
+	const offerAirPlay = $derived(airplaySupported && (!party || onAirPlayTv));
 
 	function watchAirPlay(video: WebKitVideo) {
 		const update = () => (onAirPlayTv = !!video.webkitCurrentPlaybackTargetIsWireless);
@@ -1283,11 +1286,11 @@
 								</button>
 							{/if}
 
-							{#if airplaySupported && airplayReady}
+							{#if offerAirPlay && airplayReady}
 								<media-airplay-button class="ctrl-button" aria-label="AirPlay">
 									<HugeiconsIcon icon={AirplayIcon} class="size-6" />
 								</media-airplay-button>
-							{:else if airplaySupported && onAirPlay}
+							{:else if offerAirPlay && onAirPlay}
 								<button type="button" class="ctrl-button" aria-label="AirPlay" onclick={onAirPlay}>
 									<HugeiconsIcon icon={AirplayIcon} class="size-6" />
 								</button>
@@ -1350,7 +1353,7 @@
 					<SkipButton note="Intro skipped" label="Watch intro" back onclick={undoIntroSkip} />
 				{/if}
 
-				{#if airplay && !onAirPlayTv && chromeVisible && !menuOpen}
+				{#if airplay && offerAirPlay && !onAirPlayTv && chromeVisible && !menuOpen}
 					<!-- Safari opens its picker only from a click on a video that is ready. -->
 					<div
 						class="absolute bottom-28 left-4 z-10 flex items-center gap-3 rounded-lg bg-black/70 py-2 pr-2 pl-4 text-sm text-white backdrop-blur-sm sm:left-6"

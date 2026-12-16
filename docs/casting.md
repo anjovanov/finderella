@@ -74,5 +74,8 @@ the system instead, then play in the browser in fullscreen:
 
 ## Not possible while casting
 
-- Watch parties: they always play in the browser.
+- Watch parties: they play in the browser, so there is no Cast or AirPlay button in one.
+  Joining a party stops a running cast. If AirPlay is already on when a party starts, it
+  stays on until you turn it off with its button. To watch a party on a TV, mirror the
+  screen (above).
 - Downloading new subtitles from the remote. Download them in the player first.

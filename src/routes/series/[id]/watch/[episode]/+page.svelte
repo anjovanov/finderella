@@ -143,13 +143,18 @@
 
 	// On a TV instead of here (Google Cast). The remote replaces the player, and the
 	// controller in the root layout runs the session, so it survives leaving this page.
-	// A watch party always plays in the browser.
+	// A watch party plays in the browser, and joining one ends a running cast.
 	const cast = getCast();
 	const canCast = castSupported();
 	const casting = $derived(cast.connected && !party.code);
 	const castTitle = $derived(episodeCastTitle(data.show, data.episode.id));
 	let wasCasting = false;
 	let startPaused = $state(false);
+
+	// Only once joined: a dead party link leaves the TV alone.
+	$effect(() => {
+		if (party.session?.joined && cast.connected) untrack(() => void cast.release());
+	});
 
 	function castViewer(audioLanguage: string): CastViewer {
 		return {
