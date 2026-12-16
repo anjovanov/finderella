@@ -111,14 +111,6 @@ export async function listSeries(): Promise<Series[]> {
 	return rows.map(rowToSeries);
 }
 
-/** All catalog items, most recently added first. */
-export async function listAllItems(): Promise<MediaItem[]> {
-	const [m, s] = await Promise.all([listMovies(), listSeries()]);
-	// Interleave by recency is lost after mapping; refetch order cheaply by
-	// merging on the original per-list order (both are addedAt desc already).
-	return [...m, ...s];
-}
-
 export async function getMovieBySlug(slug: string): Promise<Movie | undefined> {
 	const row = await db.query.movie.findFirst({ where: eq(movie.slug, slug) });
 	return row ? rowToMovie(row) : undefined;
@@ -334,13 +326,6 @@ export async function screensaverArtwork(limit = 40): Promise<ScreensaverArtwork
 		.filter((row): row is ScreensaverArtwork => !!row.backdropUrl)
 		.toSorted(() => Math.random() - 0.5)
 		.slice(0, limit);
-}
-
-/** Hero pick for the home page: highest-rated item, else newest. */
-export async function featured(): Promise<MediaItem | undefined> {
-	const items = await listAllItems();
-	if (items.length === 0) return undefined;
-	return items.toSorted((a, b) => b.rating - a.rating)[0];
 }
 
 /** Most recently added items (the home "Just added" row; DB insertion order, not release date). */

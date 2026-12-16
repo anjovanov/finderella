@@ -1497,13 +1497,16 @@ msgid "Scroll {0} right"
 msgstr "Desplazar {0} a la derecha"
 
 #. 0: formatDurationUnits(resume.positionSeconds)
+#. 0: formatDurationUnits(item.resumeSeconds)
 #: src/lib/components/media/detail-hero.svelte
+#: src/lib/components/media/hero-slide.svelte
 msgid "Resume at {0}"
 msgstr "Reanudar en {0}"
 
 #: src/lib/components/media/detail-hero.svelte
 #: src/lib/components/media/detail-hero.svelte
-#: src/lib/components/media/hero-banner.svelte
+#: src/lib/components/media/hero-slide.svelte
+#: src/lib/components/media/hero-slide.svelte
 #: src/routes/admin/branding/+page.svelte
 msgid "Play"
 msgstr "Reproducir"
@@ -1511,7 +1514,7 @@ msgstr "Reproducir"
 #. 0: episodeLabel(target.season, target.episode.number)
 #. 0: episodeLabel(target.season, target.episode.number)
 #: src/lib/components/media/detail-hero.svelte
-#: src/lib/components/media/hero-banner.svelte
+#: src/lib/components/media/hero-slide.svelte
 msgid "Resume {0}"
 msgstr "Reanudar {0}"
 
@@ -1610,7 +1613,7 @@ msgstr "Temporada {0}"
 msgid "Season {0} episodes"
 msgstr "Episodios de la temporada {0}"
 
-#: src/lib/components/media/hero-banner.svelte
+#: src/lib/components/media/hero-slide.svelte
 msgid "<0/> More info"
 msgstr "<0/> Más información"
 
@@ -4244,13 +4247,11 @@ msgstr "transcodificado"
 msgid "Offline"
 msgstr "Sin conexión"
 
-#: src/lib/components/media/hero-banner.svelte
-msgid "Featured movie"
-msgstr "Película destacada"
+#~ msgid "Featured movie"
+#~ msgstr "Película destacada"
 
-#: src/lib/components/media/hero-banner.svelte
-msgid "Featured series"
-msgstr "Serie destacada"
+#~ msgid "Featured series"
+#~ msgstr "Serie destacada"
 
 #: src/routes/profiles/+page.svelte
 msgid "Several people can share this account, each with their own progress, watchlist and settings."
@@ -5786,3 +5787,36 @@ msgstr "«El archivo ya no está»: el último escaneo no lo encontró porque se
 #: src/lib/components/health/extra-copies.svelte
 msgid "Viewers see each of these once. Playback prefers a copy that browsers play directly, then the highest resolution, among the devices that are connected. Which copies to keep is up to you: delete them on the device."
 msgstr "Cada uno de estos títulos se ve una sola vez. De los dispositivos conectados se reproduce primero la copia que los navegadores admiten directamente y, después, la de mayor resolución. Tú decides qué copias conservar: elimínalas en el dispositivo."
+
+#: src/lib/components/media/hero-banner.svelte
+msgid "Featured"
+msgstr "Destacados"
+
+#: src/lib/components/media/hero-banner.svelte
+msgid "Featured titles"
+msgstr "Títulos destacados"
+
+#: src/lib/components/media/hero-banner.svelte
+msgid "Previous title"
+msgstr "Título anterior"
+
+#. 0: item.title
+#: src/lib/components/media/hero-banner.svelte
+msgid "Show {0}"
+msgstr "Mostrar {0}"
+
+#: src/lib/components/media/hero-banner.svelte
+msgid "Next title"
+msgstr "Título siguiente"
+
+#: src/lib/components/media/hero-banner.svelte
+msgid "Play slideshow"
+msgstr "Reanudar presentación"
+
+#: src/lib/components/media/hero-banner.svelte
+msgid "Pause slideshow"
+msgstr "Pausar presentación"
+
+#: src/lib/components/media/hero-banner.svelte
+msgid "carousel"
+msgstr "carrusel"

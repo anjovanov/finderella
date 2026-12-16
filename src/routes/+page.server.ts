@@ -1,6 +1,6 @@
 import { resolve } from '$app/paths';
-import { byGenre, type MediaItem } from '$lib/data';
-import { featured, listMovies, listSeries, newReleases, recentlyAdded } from '$lib/server/catalog';
+import { byGenre, pickFeatured, type MediaItem } from '$lib/data';
+import { listMovies, listSeries, newReleases, recentlyAdded } from '$lib/server/catalog';
 import { applyProgress, continueWatching, loadProgress } from '$lib/server/progress';
 import { homeRecommendations } from '$lib/server/recommendations';
 import { watchlistKey } from '$lib/server/watchlist';
@@ -12,18 +12,16 @@ type Row = { title: string; items: MediaItem[]; href?: string; continueWatching?
 export const load: PageServerLoad = async ({ locals }) => {
 	const profileId = viewerProfileId(locals);
 	const progressPromise = loadProgress(profileId);
-	const [hero, movies, series, recent, releases, watching, progress, recommended] =
-		await Promise.all([
-			featured(),
-			listMovies(),
-			listSeries(),
-			recentlyAdded(),
-			newReleases(),
-			progressPromise.then((overlay) => continueWatching(profileId, overlay)),
-			progressPromise,
-			homeRecommendations(profileId)
-		]);
-	for (const list of [movies, series, recent, releases, watching, hero ? [hero] : []]) {
+	const [movies, series, recent, releases, watching, progress, recommended] = await Promise.all([
+		listMovies(),
+		listSeries(),
+		recentlyAdded(),
+		newReleases(),
+		progressPromise.then((overlay) => continueWatching(profileId, overlay)),
+		progressPromise,
+		homeRecommendations(profileId)
+	]);
+	for (const list of [movies, series, recent, releases, watching]) {
 		applyProgress(list, progress);
 	}
 	const allItems = [...movies, ...series];
@@ -64,5 +62,11 @@ export const load: PageServerLoad = async ({ locals }) => {
 			]
 		}
 	];
-	return { hero, rows: rows.filter((row): row is Row => !!row && row.items.length > 0) };
+	return {
+		featured: pickFeatured(
+			[releases, items(recommended.trending), items(recommended.topPicks)],
+			allItems.toSorted((a, b) => b.rating - a.rating)
+		),
+		rows: rows.filter((row): row is Row => !!row && row.items.length > 0)
+	};
 };

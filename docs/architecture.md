@@ -57,6 +57,8 @@ A movie↔series pair keeps ×0.8 (`CROSS_KIND_FACTOR`). IDF means a rare shared
 - Positions under the resume threshold (`progressFraction` undefined) don't count.
 - Dismissing a title from Continue watching is **not** read as a dislike.
 
+**Featured slideshow.** The top of the home page rotates through `pickFeatured` (`src/lib/data/featured.ts`, pure + tested): one title from New releases, Trending now and Top picks in turn, no repeats, filled up by rating to `FEATURED_LIMIT` (6). Titles without a backdrop are left out; if none has one, the highest-rated title stands alone. `HeroBanner` stacks one `HeroSlide` per title in a single grid cell, so the section is as tall as the tallest slide and the rows below never move; all but the current slide are `inert`. The 8 s CSS fill of the current dot **is the timer**: its `animationend` shows the next slide, and everything that holds the rotation (pause button, pointing at a `data-hero-hold` element, `:focus-visible` inside) only sets `animation-play-state: paused`. Reduced motion removes the animation, so nothing rotates. The current slide is tracked by `featuredKey`, not position, so a reload can't switch it. Backdrops load one slide ahead. The primary button is worded as on the detail pages: series through `playTarget`, movies through `Movie.resumeSeconds`, which `applyProgress` sets while a movie is in progress.
+
 **Rows** (`homeRecommendations`; home page order: Continue watching, Top picks, Trending, Because #1, New releases, Because #2, Just added, …):
 
 - **Top picks for you** (`recommendFor`) scores every unseen title as:
@@ -153,7 +155,7 @@ Watch pages create sessions client-side via `POST /api/playback/start` → `{mod
 
 ## Media components
 
-(`src/lib/components/media/`): `Carousel` (snap scroll, edge fades, hover arrows; `gutter` prop defaults to `page-gutter` — override for embedded surfaces), `PosterCard` (poster/backdrop variants), `LoadedImage` (an `<img>` that stays invisible until fully loaded — no wrapper element, so `[&>img]:` overrides on its parent still apply; also used for cast headshots), `MediaRow`, `HeroBanner`, `DetailHero` (Play/Resume + optional Watch trailer), `TrailerDialog` (YouTube embed in a `ui/dialog`, iframe mounted only while open), `ProgressLine` (3px watch-progress bar under `PosterCard`/`EpisodeCard`; always reserves its height so titles align), `EpisodeCard` (always-visible corner play badge; `active` shows a teal equalizer "now playing" state, `onNavigate` callback), `LibraryPage`/`LibraryToolbar`, `WatchPlayer`, `EpisodesPanel`.
+(`src/lib/components/media/`): `Carousel` (snap scroll, edge fades, hover arrows; `gutter` prop defaults to `page-gutter` — override for embedded surfaces), `PosterCard` (poster/backdrop variants), `LoadedImage` (an `<img>` that stays invisible until fully loaded — no wrapper element, so `[&>img]:` overrides on its parent still apply; also used for cast headshots), `MediaRow`, `HeroBanner` + `HeroSlide` (the home page's Featured slideshow), `DetailHero` (Play/Resume + optional Watch trailer), `TrailerDialog` (YouTube embed in a `ui/dialog`, iframe mounted only while open), `ProgressLine` (3px watch-progress bar under `PosterCard`/`EpisodeCard`; always reserves its height so titles align), `EpisodeCard` (always-visible corner play badge; `active` shows a teal equalizer "now playing" state, `onNavigate` callback), `LibraryPage`/`LibraryToolbar`, `WatchPlayer`, `EpisodesPanel`.
 
 ## Categories
 

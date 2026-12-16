@@ -1,57 +1,170 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
-	import { InformationCircleIcon, PlayIcon } from '@hugeicons/core-free-icons';
+	import {
+		ArrowLeft01Icon,
+		ArrowRight01Icon,
+		PauseIcon,
+		PlayIcon
+	} from '@hugeicons/core-free-icons';
 	import { Button } from '$lib/components/ui/button';
-	import { mediaHref, episodeLabel, playTarget, watchHref, type MediaItem } from '$lib/data';
-	import MetaPills from './meta-pills.svelte';
-	import PosterArt from './poster-art.svelte';
+	import { featuredKey, type MediaItem } from '$lib/data';
+	import HeroSlide from './hero-slide.svelte';
 
-	let { item }: { item: MediaItem } = $props();
+	/**
+	 * The home page's Featured section: a slideshow of `items` (one title shows
+	 * without controls). The 8 s fill of the current dot is the timer: its
+	 * `animationend` moves on, and pausing the animation holds the rotation, so
+	 * the fill and the rotation can't drift apart.
+	 */
+	let { items }: { items: MediaItem[] } = $props();
 
-	// Series resume the viewer's next-in-line episode ("Resume S2E4"); movies just play.
-	const target = $derived(item.kind === 'series' ? playTarget(item) : undefined);
-	const playLabel = $derived(
-		target?.resume ? `Resume ${episodeLabel(target.season, target.episode.number)}` : 'Play'
+	// By key, not position: a reload that reorders the titles keeps the one on
+	// screen. Seeded once; a title that left the list falls back to the first.
+	let currentKey = $state(untrack(() => items[0] && featuredKey(items[0])));
+	const index = $derived(
+		Math.max(
+			0,
+			items.findIndex((item) => featuredKey(item) === currentKey)
+		)
 	);
-	const canPlay = $derived(item.kind === 'movie' || target !== undefined);
+	let paused = $state(false);
+
+	// Backdrops load one slide ahead, or all at once when the viewer reaches for
+	// the controls and could jump anywhere.
+	let furthest = $state(0);
+	let loadAll = $state(false);
+	const loadedUpTo = $derived(loadAll ? items.length - 1 : Math.max(furthest, index) + 1);
+
+	function show(position: number) {
+		const next = (position + items.length) % items.length;
+		currentKey = featuredKey(items[next]);
+		furthest = Math.max(furthest, next);
+	}
 </script>
 
-<section class="relative -mt-16 min-h-[70vh] w-full">
-	<!-- Crop anchored to the top edge like the detail hero (the fade hides the bottom). -->
-	<PosterArt
-		{item}
-		variant="backdrop"
-		class="absolute inset-0 aspect-auto size-full [&>img]:object-top"
-	/>
-	<div class="absolute inset-0 hero-fade-b"></div>
-	<div class="absolute inset-0 hero-fade-l"></div>
-	<div
-		class="relative flex min-h-[70vh] max-w-3xl page-gutter flex-col justify-end gap-4 pt-32 pb-12"
-	>
-		<span class="text-xs font-medium tracking-[0.3em] text-primary uppercase">
-			{item.kind === 'movie' ? 'Featured movie' : 'Featured series'}
-		</span>
-		<h1 class="text-4xl font-bold tracking-tight text-balance sm:text-6xl">{item.title}</h1>
-		{#if item.tagline}
-			<p class="text-lg text-muted-foreground italic">{item.tagline}</p>
-		{/if}
-		<MetaPills {item} size="md" />
-		<p class="line-clamp-2 max-w-2xl text-lg text-muted-foreground">{item.synopsis}</p>
-		<div class="mt-2 flex items-center gap-3">
-			<!-- Same footprint as the detail hero's primary button. -->
-			<Button
-				href={watchHref(item)}
-				size="lg"
-				disabled={!canPlay}
-				class="h-11 min-w-72 px-8 text-base font-semibold"
-			>
-				<HugeiconsIcon icon={PlayIcon} data-icon="inline-start" class="size-6" />
-				{playLabel}
-			</Button>
-			<Button href={mediaHref(item)} variant="secondary" size="lg">
-				<HugeiconsIcon icon={InformationCircleIcon} data-icon="inline-start" />
-				More info
-			</Button>
+<section
+	class="hero relative -mt-16 grid min-h-[70vh] w-full grid-cols-1"
+	aria-roledescription={items.length > 1 ? /* @wc-include */ 'carousel' : undefined}
+	aria-label="Featured"
+>
+	<!-- Every slide sits in the same grid cell, so the section is as tall as the
+	     tallest one and the rows below don't move when the title changes. -->
+	{#each items as item, i (featuredKey(item))}
+		<div
+			role="group"
+			aria-label={item.title}
+			inert={i !== index}
+			class={[
+				'relative col-start-1 row-start-1 grid grid-cols-1 transition-opacity duration-700 motion-reduce:transition-none',
+				i === index ? 'opacity-100' : 'opacity-0'
+			]}
+		>
+			<HeroSlide {item} artwork={i <= loadedUpTo} />
 		</div>
-	</div>
+	{/each}
+
+	{#if items.length > 1}
+		<div
+			class="pointer-events-none absolute inset-x-0 bottom-2 flex page-gutter justify-center lg:bottom-13.5 lg:justify-end"
+		>
+			<div
+				data-hero-hold
+				role="group"
+				aria-label="Featured titles"
+				class="pointer-events-auto flex items-center"
+				onpointerenter={() => (loadAll = true)}
+				onfocusin={() => (loadAll = true)}
+			>
+				<Button
+					variant="ghost"
+					size="icon-sm"
+					aria-label="Previous title"
+					onclick={() => show(index - 1)}
+				>
+					<HugeiconsIcon icon={ArrowLeft01Icon} />
+				</Button>
+				{#each items as item, i (featuredKey(item))}
+					<button
+						type="button"
+						aria-label="Show {item.title}"
+						aria-current={i === index ? 'true' : undefined}
+						onclick={() => show(i)}
+						class="group/dot flex h-8 min-w-6 items-center justify-center rounded-full px-1 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+					>
+						<span
+							class={[
+								'relative block h-1.5 overflow-hidden rounded-full transition-[width,background-color] duration-300 motion-reduce:transition-none',
+								i === index
+									? 'w-8 bg-foreground/25'
+									: 'w-1.5 bg-foreground/40 group-hover/dot:bg-foreground/70'
+							]}
+						>
+							{#if i === index}
+								<span
+									class={['fill absolute inset-0 rounded-full bg-foreground', { paused }]}
+									onanimationend={() => show(index + 1)}
+								></span>
+							{/if}
+						</span>
+					</button>
+				{/each}
+				<Button
+					variant="ghost"
+					size="icon-sm"
+					aria-label="Next title"
+					onclick={() => show(index + 1)}
+				>
+					<HugeiconsIcon icon={ArrowRight01Icon} />
+				</Button>
+				<!-- With reduced motion nothing rotates by itself, so there is nothing to pause. -->
+				<Button
+					variant="ghost"
+					size="icon-sm"
+					aria-label={paused ? 'Play slideshow' : 'Pause slideshow'}
+					class="motion-reduce:hidden"
+					onclick={() => (paused = !paused)}
+				>
+					{#if paused}
+						<HugeiconsIcon icon={PlayIcon} />
+					{:else}
+						<HugeiconsIcon icon={PauseIcon} />
+					{/if}
+				</Button>
+			</div>
+		</div>
+	{/if}
 </section>
+
+<style>
+	.fill {
+		animation: hero-fill 8s linear both;
+	}
+
+	/* Keyboard focus holds the rotation; a mouse click doesn't leave it held. */
+	.fill.paused,
+	.hero:has(:global(:focus-visible)) .fill {
+		animation-play-state: paused;
+	}
+
+	/* So does pointing at the text, the buttons or the controls, but not at the
+	   artwork: the section fills most of the screen, and a resting mouse would
+	   stop it for good. Touch screens keep :hover after a tap, hence the query. */
+	@media (hover: hover) {
+		.hero:has(:global([data-hero-hold]:hover)) .fill {
+			animation-play-state: paused;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.fill {
+			animation: none;
+		}
+	}
+
+	@keyframes hero-fill {
+		from {
+			transform: translateX(-100%);
+		}
+	}
+</style>

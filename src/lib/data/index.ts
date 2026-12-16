@@ -8,6 +8,7 @@ export * from './time';
 export * from './search';
 export * from './categories';
 export * from './recency';
+export * from './featured';
 
 /** Pure ranking/filtering helpers shared by page loads (DB rows in, rows out). */
 

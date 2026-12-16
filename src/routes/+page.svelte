@@ -10,8 +10,8 @@
 
 <PageTitle title="Home" />
 
-{#if data.hero}
-	<HeroBanner item={data.hero} />
+{#if data.featured.length > 0}
+	<HeroBanner items={data.featured} />
 {/if}
 
 <div class="flex flex-col gap-10 py-8">
@@ -24,7 +24,7 @@
 			continueWatching={row.continueWatching}
 		/>
 	{/each}
-	{#if !data.hero && data.rows.length === 0}
+	{#if data.featured.length === 0 && data.rows.length === 0}
 		<p class="page-gutter py-16 text-center text-muted-foreground">
 			{#if page.data.user?.isAdmin}
 				Your library is empty. Pair a device and add a media folder in

@@ -259,8 +259,8 @@ export async function markWatched(
 }
 
 export interface ProgressOverlay {
-	/** movie slug → fraction */
-	movies: Map<string, number>;
+	/** movie slug → fraction and saved position */
+	movies: Map<string, { fraction: number; positionSeconds: number }>;
 	/** episode slug → fraction */
 	episodes: Map<string, number>;
 	/** series slug → the most recently watched episode and its fraction */
@@ -307,7 +307,8 @@ export async function loadProgress(profileId: string | null): Promise<ProgressOv
 	const overlay: ProgressOverlay = { ...emptyProgress(), watchlist: watchlistKeys };
 	for (const row of movieRows) {
 		const fraction = progressFraction(row.position, row.duration);
-		if (fraction !== undefined) overlay.movies.set(row.slug, fraction);
+		if (fraction === undefined) continue;
+		overlay.movies.set(row.slug, { fraction, positionSeconds: row.position });
 	}
 	for (const row of episodeRows) {
 		const fraction = progressFraction(row.position, row.duration);
@@ -326,7 +327,9 @@ export function applyProgress<T extends MediaItem>(items: T[], overlay: Progress
 	for (const item of items) {
 		item.inWatchlist = overlay.watchlist.has(watchlistKey(item.kind, item.id));
 		if (item.kind === 'movie') {
-			item.progress = overlay.movies.get(item.id);
+			const saved = overlay.movies.get(item.id);
+			item.progress = saved?.fraction;
+			item.resumeSeconds = saved && saved.fraction < 1 ? saved.positionSeconds : undefined;
 			continue;
 		}
 		const latest = overlay.series.get(item.id);

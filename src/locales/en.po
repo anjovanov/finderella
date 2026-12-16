@@ -1497,13 +1497,16 @@ msgid "Scroll {0} right"
 msgstr "Scroll {0} right"
 
 #. 0: formatDurationUnits(resume.positionSeconds)
+#. 0: formatDurationUnits(item.resumeSeconds)
 #: src/lib/components/media/detail-hero.svelte
+#: src/lib/components/media/hero-slide.svelte
 msgid "Resume at {0}"
 msgstr "Resume at {0}"
 
 #: src/lib/components/media/detail-hero.svelte
 #: src/lib/components/media/detail-hero.svelte
-#: src/lib/components/media/hero-banner.svelte
+#: src/lib/components/media/hero-slide.svelte
+#: src/lib/components/media/hero-slide.svelte
 #: src/routes/admin/branding/+page.svelte
 msgid "Play"
 msgstr "Play"
@@ -1511,7 +1514,7 @@ msgstr "Play"
 #. 0: episodeLabel(target.season, target.episode.number)
 #. 0: episodeLabel(target.season, target.episode.number)
 #: src/lib/components/media/detail-hero.svelte
-#: src/lib/components/media/hero-banner.svelte
+#: src/lib/components/media/hero-slide.svelte
 msgid "Resume {0}"
 msgstr "Resume {0}"
 
@@ -1610,7 +1613,7 @@ msgstr "Season {0}"
 msgid "Season {0} episodes"
 msgstr "Season {0} episodes"
 
-#: src/lib/components/media/hero-banner.svelte
+#: src/lib/components/media/hero-slide.svelte
 msgid "<0/> More info"
 msgstr "<0/> More info"
 
@@ -4226,13 +4229,11 @@ msgstr "transcoded"
 msgid "Offline"
 msgstr "Offline"
 
-#: src/lib/components/media/hero-banner.svelte
-msgid "Featured movie"
-msgstr "Featured movie"
+#~ msgid "Featured movie"
+#~ msgstr "Featured movie"
 
-#: src/lib/components/media/hero-banner.svelte
-msgid "Featured series"
-msgstr "Featured series"
+#~ msgid "Featured series"
+#~ msgstr "Featured series"
 
 #: src/routes/profiles/+page.svelte
 msgid "Several people can share this account, each with their own progress, watchlist and settings."
@@ -5738,3 +5739,36 @@ msgstr "“File is gone”: the last scan didn’t find it, because it was renam
 #: src/lib/components/health/extra-copies.svelte
 msgid "Viewers see each of these once. Playback prefers a copy that browsers play directly, then the highest resolution, among the devices that are connected. Which copies to keep is up to you: delete them on the device."
 msgstr "Viewers see each of these once. Playback prefers a copy that browsers play directly, then the highest resolution, among the devices that are connected. Which copies to keep is up to you: delete them on the device."
+
+#: src/lib/components/media/hero-banner.svelte
+msgid "Featured"
+msgstr "Featured"
+
+#: src/lib/components/media/hero-banner.svelte
+msgid "Featured titles"
+msgstr "Featured titles"
+
+#: src/lib/components/media/hero-banner.svelte
+msgid "Previous title"
+msgstr "Previous title"
+
+#. 0: item.title
+#: src/lib/components/media/hero-banner.svelte
+msgid "Show {0}"
+msgstr "Show {0}"
+
+#: src/lib/components/media/hero-banner.svelte
+msgid "Next title"
+msgstr "Next title"
+
+#: src/lib/components/media/hero-banner.svelte
+msgid "Play slideshow"
+msgstr "Play slideshow"
+
+#: src/lib/components/media/hero-banner.svelte
+msgid "Pause slideshow"
+msgstr "Pause slideshow"
+
+#: src/lib/components/media/hero-banner.svelte
+msgid "carousel"
+msgstr "carousel"

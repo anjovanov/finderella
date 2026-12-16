@@ -17,6 +17,16 @@
 
 - On the home page, a series tile in **Continue watching** shows the image of the episode it plays, the same one as on the series page, instead of the series' backdrop. An episode without an image keeps the backdrop.
 
+**The Featured section is a slideshow** (no schema change).
+
+- The top of the home page rotates through up to 6 titles, 8 seconds each, instead of always showing the highest-rated one. They are taken in turn from New releases, Trending now and the viewer's Top picks, without repeats.
+- Arrows, a dot per title and a pause button sit bottom right (under the buttons on phones). The rotation also holds while the mouse is over the text, the buttons or the controls, and while the section has keyboard focus.
+- With the system's "reduce motion" setting it doesn't rotate by itself; the arrows and dots still work.
+- The "Featured movie" / "Featured series" label above the title is gone.
+- A movie the viewer has started says **Resume at 15m 25s** instead of **Play**, as on its own page. Series already said **Resume S2E4**.
+- On phones, **More info** no longer runs off the right edge: the Play / Resume button takes the space that is left, and with a long label **More info** moves to the next line.
+- A library without TMDB artwork shows its highest-rated title alone, as before.
+
 ## 2026-12-06
 
 **Video.js 10.8.0** (no schema change).

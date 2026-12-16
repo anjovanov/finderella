@@ -52,6 +52,8 @@ export interface CastMember {
 export interface Movie extends MediaBase {
 	kind: 'movie';
 	runtimeMinutes: number;
+	/** The viewer's saved position while it's worth resuming (`progress` below 1); unset otherwise. */
+	resumeSeconds?: number;
 	director: string;
 	/** Production budget in USD, when known. */
 	budget?: number;
