@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-17
+
+**New default look: blue, Inter and Cinzel** (migration `0039_branding_defaults`: column defaults only).
+
+- A new server starts with the blue accent, Inter for body text and Cinzel for headings, instead of teal and Figtree. The setup page shown before the database exists is blue too.
+- Servers that already exist keep the accent and fonts they have. **Admin → Branding → Reset to defaults** switches to the new look (it also resets the name and the tagline), and teal and Figtree can still be picked there.
+- Fix: **Reset to defaults** left the old colours and fonts on screen until the page was reloaded.
+
 ## 2026-12-16
 
 **Play on a TV: Google Cast and AirPlay** (no schema change).

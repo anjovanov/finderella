@@ -2382,8 +2382,8 @@ msgstr "Reset branding?"
 
 #. 0: DEFAULT_BRANDING.appName
 #: src/routes/admin/branding/+page.svelte
-msgid "The name goes back to {0}, the tagline is removed, and the teal accent and Figtree font return."
-msgstr "The name goes back to {0}, the tagline is removed, and the teal accent and Figtree font return."
+msgid "The name goes back to {0}, the tagline is removed, and the blue accent, Inter body font and Cinzel heading font return."
+msgstr "The name goes back to {0}, the tagline is removed, and the blue accent, Inter body font and Cinzel heading font return."
 
 #: src/routes/admin/branding/+page.svelte
 msgid "Reset"

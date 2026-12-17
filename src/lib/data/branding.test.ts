@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
 	ACCENT_PRESETS,
@@ -5,8 +6,10 @@ import {
 	BODY_FONTS,
 	DEFAULT_BRANDING,
 	FONTS,
+	accentPreset,
 	brandStyleSheet,
 	brandStyleVars,
+	fontOption,
 	normalizeBranding,
 	pageTitle
 } from './branding';
@@ -34,23 +37,30 @@ describe('normalizeBranding', () => {
 			bodyFont: 'cinzel',
 			headingFont: 'cinzel'
 		});
-		expect(b.accent).toBe('teal');
-		expect(b.bodyFont).toBe('figtree');
+		expect(b.accent).toBe('blue');
+		expect(b.bodyFont).toBe('inter');
 		expect(b.headingFont).toBe('cinzel');
 	});
 });
 
 describe('brandStyleSheet', () => {
-	it('is empty for the stock theme', () => {
-		expect(brandStyleSheet(DEFAULT_BRANDING)).toBe('');
-		// The name and tagline never reach the CSS.
-		expect(brandStyleSheet({ ...DEFAULT_BRANDING, appName: 'Cinema', tagline: 'Hi' })).toBe('');
+	it('covers the stock theme too, so a reset outranks the stylesheet the page loaded with', () => {
+		const css = brandStyleSheet(DEFAULT_BRANDING);
+		expect(css).toContain(`:root:root{--primary:${accentPreset('blue').light.primary};`);
+		expect(css).toContain("--brand-font-heading:'Cinzel Variable', serif");
+	});
+
+	it('never contains the name or the tagline', () => {
+		expect(brandStyleSheet({ ...DEFAULT_BRANDING, appName: 'Cinema', tagline: 'Hi' })).toBe(
+			brandStyleSheet(DEFAULT_BRANDING)
+		);
 	});
 
 	it('sets the light and dark tokens of the preset and the fonts', () => {
 		const css = brandStyleSheet({
 			...DEFAULT_BRANDING,
 			accent: 'violet',
+			bodyFont: 'figtree',
 			headingFont: 'playfair-display'
 		});
 		const violet = ACCENT_PRESETS.find((p) => p.value === 'violet')!;
@@ -62,12 +72,24 @@ describe('brandStyleSheet', () => {
 });
 
 describe('tables', () => {
-	it('keeps teal identical to the stock layout.css tokens', () => {
-		expect(brandStyleVars(DEFAULT_BRANDING, 'light')['--primary']).toBe('oklch(0.55 0.12 215)');
-		expect(brandStyleVars(DEFAULT_BRANDING, 'dark')['--primary']).toBe('oklch(0.78 0.12 210)');
-		expect(brandStyleVars(DEFAULT_BRANDING, 'dark')['--primary-foreground']).toBe(
-			'oklch(0.15 0.03 220)'
-		);
+	it('keeps the default branding identical to the stock layout.css tokens', () => {
+		const css = readFileSync('src/routes/layout.css', 'utf8');
+		const block = (selector: string) => css.split(`\n${selector} {\n`)[1].split('\n}')[0];
+		const light = block(':root');
+		const dark = block('.dark');
+		for (const [name, value] of Object.entries(brandStyleVars(DEFAULT_BRANDING, 'light'))) {
+			expect(light).toContain(`\t${name}: ${value};`);
+		}
+		for (const [name, value] of Object.entries(brandStyleVars(DEFAULT_BRANDING, 'dark'))) {
+			// Fonts don't change with the theme, so only :root sets them.
+			if (name.startsWith('--brand-font')) expect(dark).not.toContain(name);
+			else expect(dark).toContain(`\t${name}: ${value};`);
+		}
+	});
+
+	it('falls back to the defaults for an unknown id', () => {
+		expect(accentPreset('chartreuse').value).toBe(DEFAULT_BRANDING.accent);
+		expect(fontOption('comic-sans').value).toBe(DEFAULT_BRANDING.bodyFont);
 	});
 
 	it('has unique ids and complete entries', () => {

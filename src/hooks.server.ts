@@ -190,6 +190,8 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 	// the dark default and the layout applies the real theme on the client.
 	// The branding stylesheet goes into `%finderella.brand%` here rather than
 	// only through the root layout, which doesn't render on `ssr = false` pages.
+	// app.html has it before `%sveltekit.head%`: this copy never changes, so the
+	// layout's copy must come later to win after the branding is saved or reset.
 	const resolveWithTheme: typeof resolve = (event, opts) =>
 		resolve(event, {
 			...opts,
@@ -197,7 +199,7 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 				let out = (await opts?.transformPageChunk?.({ html, done })) ?? html;
 				if (out.includes('%finderella.brand%')) {
 					const css = brandStyleSheet(await getBranding());
-					out = out.replace('%finderella.brand%', css ? `<style>${css}</style>` : '');
+					out = out.replace('%finderella.brand%', `<style>${css}</style>`);
 				}
 				return out.replace('%finderella.theme%', event.locals.theme === 'light' ? '' : 'dark');
 			}

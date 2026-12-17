@@ -286,8 +286,8 @@
 		<AlertDialog.Header>
 			<AlertDialog.Title>Reset branding?</AlertDialog.Title>
 			<AlertDialog.Description>
-				The name goes back to {DEFAULT_BRANDING.appName}, the tagline is removed, and the teal
-				accent and Figtree font return.
+				The name goes back to {DEFAULT_BRANDING.appName}, the tagline is removed, and the blue
+				accent, Inter body font and Cinzel heading font return.
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		{#if reset.error}<p class="text-sm text-destructive">{reset.error}</p>{/if}

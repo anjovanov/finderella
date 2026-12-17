@@ -2382,8 +2382,8 @@ msgstr "¿Restablecer la marca?"
 
 #. 0: DEFAULT_BRANDING.appName
 #: src/routes/admin/branding/+page.svelte
-msgid "The name goes back to {0}, the tagline is removed, and the teal accent and Figtree font return."
-msgstr "El nombre vuelve a ser {0}, se quita el lema y vuelven el acento verde azulado y la fuente Figtree."
+msgid "The name goes back to {0}, the tagline is removed, and the blue accent, Inter body font and Cinzel heading font return."
+msgstr "El nombre vuelve a ser {0}, se quita el lema y vuelven el acento azul, la fuente del texto Inter y la fuente de los títulos Cinzel."
 
 #: src/routes/admin/branding/+page.svelte
 msgid "Reset"

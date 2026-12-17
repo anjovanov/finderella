@@ -22,16 +22,17 @@
 @plugin '@tailwindcss/forms';
 
 :root {
-	/* Light theme: the dark palette's teal/slate family on a near-white page.
-	   Primary is a deeper teal so it keeps text contrast on white. */
+	/* Light theme: the dark palette's blue/slate family on a near-white page.
+	   Primary is a deeper blue so it keeps text contrast on white. The primary,
+	   ring and font tokens are DEFAULT_BRANDING's ($lib/data/branding). */
 	--background: oklch(0.985 0.004 230);
 	--foreground: oklch(0.2 0.02 230);
 	--card: oklch(1 0 0);
 	--card-foreground: oklch(0.2 0.02 230);
 	--popover: oklch(1 0 0);
 	--popover-foreground: oklch(0.2 0.02 230);
-	--primary: oklch(0.55 0.12 215);
-	--primary-foreground: oklch(0.99 0.005 215);
+	--primary: oklch(0.55 0.17 255);
+	--primary-foreground: oklch(0.99 0.005 255);
 	--secondary: oklch(0.955 0.008 230);
 	--secondary-foreground: oklch(0.2 0.02 230);
 	--muted: oklch(0.955 0.008 230);
@@ -41,7 +42,7 @@
 	--destructive: oklch(0.577 0.245 27.325);
 	--border: oklch(0.9 0.008 230);
 	--input: oklch(0.9 0.008 230);
-	--ring: oklch(0.55 0.12 215);
+	--ring: oklch(0.55 0.17 255);
 	/* Chart series (admin statistics): teal first, then hues that stay apart
 	   for common colour-vision deficiencies (teal/amber pairs most charts). */
 	--chart-1: oklch(0.58 0.11 205);
@@ -52,17 +53,16 @@
 	--radius: 0.625rem;
 	--sidebar: oklch(0.97 0.006 230);
 	--sidebar-foreground: oklch(0.2 0.02 230);
-	--sidebar-primary: oklch(0.55 0.12 215);
-	--sidebar-primary-foreground: oklch(0.99 0.005 215);
+	--sidebar-primary: oklch(0.55 0.17 255);
+	--sidebar-primary-foreground: oklch(0.99 0.005 255);
 	--sidebar-accent: oklch(0.93 0.012 230);
 	--sidebar-accent-foreground: oklch(0.2 0.02 230);
 	--sidebar-border: oklch(0.9 0.008 230);
-	--sidebar-ring: oklch(0.55 0.12 215);
+	--sidebar-ring: oklch(0.55 0.17 255);
 	/* Branding (admin → Branding) overrides these and the primary/ring tokens
-	   with a `<style>` from brandStyleSheet(); headings follow the body font
-	   unless a heading font is picked. */
-	--brand-font-body: 'Figtree Variable', sans-serif;
-	--brand-font-heading: var(--brand-font-body);
+	   with a `<style>` from brandStyleSheet(). */
+	--brand-font-body: 'Inter Variable', sans-serif;
+	--brand-font-heading: 'Cinzel Variable', serif;
 }
 
 .dark {
@@ -72,8 +72,8 @@
 	--card-foreground: oklch(0.97 0.005 230);
 	--popover: oklch(0.17 0.012 230);
 	--popover-foreground: oklch(0.97 0.005 230);
-	--primary: oklch(0.78 0.12 210);
-	--primary-foreground: oklch(0.15 0.03 220);
+	--primary: oklch(0.76 0.12 250);
+	--primary-foreground: oklch(0.15 0.03 250);
 	--secondary: oklch(0.23 0.012 230);
 	--secondary-foreground: oklch(0.97 0.005 230);
 	--muted: oklch(0.23 0.012 230);
@@ -83,7 +83,7 @@
 	--destructive: oklch(0.704 0.191 22.216);
 	--border: oklch(1 0 0 / 10%);
 	--input: oklch(1 0 0 / 15%);
-	--ring: oklch(0.78 0.12 210);
+	--ring: oklch(0.76 0.12 250);
 	--chart-1: oklch(0.76 0.12 205);
 	--chart-2: oklch(0.8 0.14 70);
 	--chart-3: oklch(0.7 0.14 290);
@@ -91,12 +91,12 @@
 	--chart-5: oklch(0.78 0.14 150);
 	--sidebar: oklch(0.205 0 0);
 	--sidebar-foreground: oklch(0.985 0 0);
-	--sidebar-primary: oklch(0.78 0.12 210);
-	--sidebar-primary-foreground: oklch(0.15 0.03 220);
+	--sidebar-primary: oklch(0.76 0.12 250);
+	--sidebar-primary-foreground: oklch(0.15 0.03 250);
 	--sidebar-accent: oklch(0.269 0 0);
 	--sidebar-accent-foreground: oklch(0.985 0 0);
 	--sidebar-border: oklch(1 0 0 / 10%);
-	--sidebar-ring: oklch(0.78 0.12 210);
+	--sidebar-ring: oklch(0.76 0.12 250);
 }
 
 @theme inline {

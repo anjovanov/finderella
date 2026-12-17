@@ -14,7 +14,7 @@ MCP servers (configured in the git-ignored `.mcp.json`) and project skills (`.cl
 
 ## Project
 
-**Finderella** — a Plex/Jellyfin-style media streaming web app (movies + series). The SvelteKit app ("hub") runs on a storage-poor VPS; media lives on the user's other devices, each running a Node storage gateway (`packages/storage-gateway`, bin `finderella-storage-gateway`) that dials out to the hub over one WebSocket and serves file ranges, ffmpeg HLS transcodes, subtitles, thumbnails and audio analysis through that tunnel. Dark cinematic theme (teal accent) by default, per-profile light theme.
+**Finderella** — a Plex/Jellyfin-style media streaming web app (movies + series). The SvelteKit app ("hub") runs on a storage-poor VPS; media lives on the user's other devices, each running a Node storage gateway (`packages/storage-gateway`, bin `finderella-storage-gateway`) that dials out to the hub over one WebSocket and serves file ranges, ffmpeg HLS transcodes, subtitles, thumbnails and audio analysis through that tunnel. Dark cinematic theme (blue accent) by default, per-profile light theme.
 
 **Full per-feature reference: `docs/architecture.md`** (read the relevant section before changing a feature). Dated history: `docs/changelog.md`.
 
@@ -81,7 +81,7 @@ MCP servers (configured in the git-ignored `.mcp.json`) and project skills (`.cl
 - Theme: `ssr = false` pages get dark from the hook and the root layout's `$effect` applies `data.preferences.theme`.
 - **Forms whose fields are seeded from server data need `autocomplete="off"` on the `<form>`** (as on `/admin/branding` and the `/settings/*` forms): Firefox restores form fields on reload, and while hydrating Svelte keeps a restored radio (`bind:group`) or input (`bind:value`, incl. bits-ui Select's hidden input) over the server's value, so the form shows stale picks instead of what's saved.
 - Per-profile settings pages (`/settings/{preferences,subtitles,playback}`) **save on change, no Save buttons**: each control calls `SettingsSaver.save({ field: value })` (`src/lib/settings-saver.svelte.ts`) with the value from its change callback. Don't `requestSubmit()` the form, because the hidden inputs (Select, Switch mirror) lag one render behind. The saver posts only that field to the card's patch action, serialized in order. It re-runs loads only with `invalidate: true`, for preferences the root layout reads (theme, screensaver); elsewhere a reload racing a newer change would snap the control back. The forms keep `<noscript>` Save buttons for no-JS posts.
-- **Never hardcode the app name in user-visible copy**: use `branding().appName` (`src/lib/branding.ts`) and `<PageTitle title="…" />` for `<title>`. Accent colours come from tokens (`text-primary`, `var(--primary)`), never literal teal. A new font needs its `@fontsource-variable/*` import in `layout.css` **and** an entry in `FONTS`. Branding overrides use doubled selectors (`:root:root`, `:root .dark`), so layout.css's plain `:root`/`.dark` can't win back by load order.
+- **Never hardcode the app name in user-visible copy**: use `branding().appName` (`src/lib/branding.ts`) and `<PageTitle title="…" />` for `<title>`. Accent colours come from tokens (`text-primary`, `var(--primary)`), never a literal colour. A new font needs its `@fontsource-variable/*` import in `layout.css` **and** an entry in `FONTS`. Branding overrides use doubled selectors (`:root:root`, `:root .dark`), so layout.css's plain `:root`/`.dark` can't win back by load order.
 
 ### HLS / ffmpeg / gateway
 

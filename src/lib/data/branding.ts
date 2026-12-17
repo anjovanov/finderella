@@ -24,7 +24,7 @@ export interface AccentPreset {
 	dark: AccentColors;
 }
 
-/** Hand-tuned oklch pairs; teal is the stock theme (layout.css), byte for byte. */
+/** Hand-tuned oklch pairs; the default, blue, is the stock theme (layout.css), byte for byte. */
 export const ACCENT_PRESETS = [
 	accent('teal', () => 'Teal', 215, [0.55, 0.12], 210, [0.78, 0.12], 220),
 	accent('blue', () => 'Blue', 255, [0.55, 0.17], 250, [0.76, 0.12]),
@@ -119,20 +119,24 @@ export interface Branding {
 	headingFont: FontId;
 }
 
+/**
+ * The stock look. Keep layout.css's tokens (branding.test.ts compares them)
+ * and the `site_settings` column defaults the same.
+ */
 export const DEFAULT_BRANDING: Branding = {
 	appName: 'Finderella',
 	tagline: null,
-	accent: 'teal',
-	bodyFont: 'figtree',
-	headingFont: 'figtree'
+	accent: 'blue',
+	bodyFont: 'inter',
+	headingFont: 'cinzel'
 };
 
 export function accentPreset(id: string): AccentPreset {
-	return ACCENT_PRESETS.find((p) => p.value === id) ?? ACCENT_PRESETS[0];
+	return ACCENT_PRESETS.find((p) => p.value === id) ?? accentPreset(DEFAULT_BRANDING.accent);
 }
 
 export function fontOption(id: string): FontOption {
-	return FONTS.find((f) => f.value === id) ?? FONTS[0];
+	return FONTS.find((f) => f.value === id) ?? fontOption(DEFAULT_BRANDING.bodyFont);
 }
 
 function oneOf<T extends string>(options: readonly { value: T }[], v: unknown, fallback: T): T {
@@ -196,21 +200,14 @@ function declarations(vars: Record<string, string>): string {
 }
 
 /**
- * The stylesheet that applies a branding over layout.css's stock theme, or ''
- * for the defaults. Built only from the preset/font tables (never from admin
- * text), so it is safe to inline. The doubled selectors outrank layout.css's
- * `:root` / `.dark` whatever order the stylesheets load in (Vite appends its
- * dev styles after ours).
+ * The stylesheet that applies a branding over layout.css's stock theme. The
+ * defaults get one too: after a reset it has to outrank the old branding's
+ * stylesheet, which hooks.server.ts put in the page when it loaded. Built only
+ * from the preset/font tables (never from admin text), so it is safe to inline.
+ * The doubled selectors outrank layout.css's `:root` / `.dark` whatever order
+ * the stylesheets load in (Vite appends its dev styles after ours).
  */
 export function brandStyleSheet(branding: Branding): string {
-	const d = DEFAULT_BRANDING;
-	if (
-		branding.accent === d.accent &&
-		branding.bodyFont === d.bodyFont &&
-		branding.headingFont === d.headingFont
-	) {
-		return '';
-	}
 	return (
 		`:root:root{${declarations(brandStyleVars(branding, 'light'))}}` +
 		`:root.dark,:root .dark{${declarations(brandStyleVars(branding, 'dark'))}}`

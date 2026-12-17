@@ -65,10 +65,8 @@
 	<link rel="icon" href={favicon} />
 	<!-- The page background of each theme (--background). -->
 	<meta name="theme-color" content={theme === 'dark' ? '#101014' : '#f8fafb'} />
-	{#if brandCss}
-		<!-- eslint-disable-next-line svelte/no-at-html-tags -- built from the preset/font tables only, never admin text -->
-		{@html `<style>${brandCss}</style>`}
-	{/if}
+	<!-- eslint-disable-next-line svelte/no-at-html-tags -- built from the preset/font tables only, never admin text -->
+	{@html `<style>${brandCss}</style>`}
 </svelte:head>
 
 {#if showHeader}
