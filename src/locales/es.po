@@ -4085,6 +4085,7 @@ msgid "Sci-Fi"
 msgstr "Ciencia ficción"
 
 #: src/lib/components/media/meta-pills.svelte
+#: src/lib/components/media/poster-art.svelte
 #: src/lib/components/media/poster-card.svelte
 msgid "# season"
 msgid_plural "# seasons"

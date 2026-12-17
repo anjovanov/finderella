@@ -73,13 +73,15 @@
 		<div
 			class="relative overflow-hidden rounded-xl ring-1 ring-border transition-all duration-200 group-focus-within:ring-2 group-focus-within:ring-primary group-hover:scale-[1.015] group-hover:ring-2 group-hover:ring-primary"
 		>
-			<!-- A poster's artwork already carries the title; the name/year below the card stay. -->
-			<!-- An episode tile shows the episode's still; without one, PosterArt keeps the series art. -->
+			<!-- Posters get the name and year below the card, backdrops on the artwork. -->
+			<!-- An episode tile shows the episode's still (without one, PosterArt keeps the series art)
+			     and no season count: that counts owned seasons, so "2 seasons" could sit above "S3E8". -->
 			<PosterArt
 				{item}
 				{variant}
 				imageUrl={target?.episode.stillUrl}
 				showTitle={variant === 'backdrop'}
+				showSeasons={variant === 'backdrop' && !target}
 			/>
 			{#if rating !== undefined}
 				<span
@@ -102,24 +104,35 @@
 			{/if}
 		</div>
 		<ProgressLine fraction={target ? target.episode.progress : item.progress} />
-		<div class="flex flex-col">
-			<span class="truncate text-sm font-medium group-hover:text-primary">{item.title}</span>
-			<span class="flex items-center gap-1.5 text-xs text-muted-foreground">
-				<span class="truncate">
-					{#if target}
-						{episodeLabel(target.season, target.episode.number)} · {target.episode.title}
-					{:else}
-						{item.year}{#if item.kind === 'series'}
-							· {plural(item.seasons.length, ['# season', '# seasons'])}{/if}
+		{#if variant === 'poster' || target}
+			<div class="flex flex-col">
+				{#if variant === 'poster'}
+					<span class="truncate text-sm font-medium group-hover:text-primary">{item.title}</span>
+				{/if}
+				<span
+					class={[
+						'flex items-center gap-1.5 text-muted-foreground',
+						target ? 'text-sm' : 'text-xs'
+					]}
+				>
+					<span class="truncate">
+						{#if target}
+							{episodeLabel(target.season, target.episode.number)} · {target.episode.title}
+						{:else}
+							{item.year}{#if item.kind === 'series'}&nbsp;· {plural(item.seasons.length, [
+									'# season',
+									'# seasons'
+								])}{/if}
+						{/if}
+					</span>
+					{#if showKind}
+						<Badge variant="outline" class="h-4 px-1.5 text-[10px]">
+							{item.kind === 'movie' ? 'Movie' : 'Series'}
+						</Badge>
 					{/if}
 				</span>
-				{#if showKind}
-					<Badge variant="outline" class="h-4 px-1.5 text-[10px]">
-						{item.kind === 'movie' ? 'Movie' : 'Series'}
-					</Badge>
-				{/if}
-			</span>
-		</div>
+			</div>
+		{/if}
 	</a>
 	<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	{#if showMenu}

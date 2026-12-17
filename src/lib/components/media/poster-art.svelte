@@ -1,19 +1,23 @@
 <script lang="ts">
 	import { cn } from '$lib/utils.js';
 	import type { MediaItem } from '$lib/data';
+	import plural from '$lib/plural';
 	import LoadedImage from './loaded-image.svelte';
 
 	let {
 		item,
 		variant = 'poster',
 		showTitle = false,
+		showSeasons = false,
 		imageUrl,
 		class: className
 	}: {
 		item: MediaItem;
 		variant?: 'poster' | 'backdrop';
-		/** Overlay the title bottom-left once the image is showing. */
+		/** Overlay the title and year bottom-left once the image is showing. */
 		showTitle?: boolean;
+		/** Add a series' season count after the year. */
+		showSeasons?: boolean;
 		/** Overrides the item's own artwork (e.g. an episode still); falls back to it when unset. */
 		imageUrl?: string;
 		class?: string;
@@ -27,6 +31,13 @@
 	// gray placeholder with the title centered.
 	const ready = $derived(src !== null && loaded);
 </script>
+
+{#snippet details()}
+	{item.year}{#if showSeasons && item.kind === 'series'}&nbsp;· {plural(item.seasons.length, [
+			'# season',
+			'# seasons'
+		])}{/if}
+{/snippet}
 
 <div
 	class={cn(
@@ -57,7 +68,11 @@
 				>
 					{item.title}
 				</span>
-				<span class="text-[0.65rem] tracking-[0.3em] text-white/60 uppercase">{item.year}</span>
+				<span
+					class="text-xs font-semibold tracking-[0.2em] text-neutral-300 uppercase [text-shadow:0_1px_4px_rgb(0_0_0/0.8)]"
+				>
+					{@render details()}
+				</span>
 			</div>
 		{/if}
 	{:else}
@@ -70,7 +85,9 @@
 			>
 				{item.title}
 			</span>
-			<span class="text-[0.65rem] tracking-[0.3em] uppercase opacity-70">{item.year}</span>
+			<span class="text-xs font-semibold tracking-[0.2em] uppercase opacity-80"
+				>{@render details()}</span
+			>
 		</div>
 	{/if}
 </div>

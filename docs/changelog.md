@@ -2,6 +2,12 @@
 
 ## 2026-12-17
 
+**Tidier home page rows** (no schema change).
+
+- The title and year are no longer repeated below each thumbnail, because they are already on it. A series' number of seasons moved onto the thumbnail too, next to the year.
+- In **Continue watching**, a series keeps the line with its season, episode and episode title below the thumbnail.
+- The player's **More Like This** sheet uses the same cards, so it changed as well. Movies, Series, search and the other poster pages keep their captions.
+
 **New default look: blue, Inter and Cinzel** (migration `0039_branding_defaults`: column defaults only).
 
 - A new server starts with the blue accent, Inter for body text and Cinzel for headings, instead of teal and Figtree. The setup page shown before the database exists is blue too.
