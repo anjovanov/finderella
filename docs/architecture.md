@@ -1,6 +1,6 @@
 # Architecture reference
 
-Detailed per-feature reference for Finderella. `CLAUDE.md` holds the summary, conventions and hard-won gotchas; this file holds the detail. When a feature changes, update its section here (and add a dated entry to `docs/changelog.md`).
+Detailed per-feature reference for Finderella. `CLAUDE.md` holds the summary, conventions and the gotchas that apply everywhere; `docs/gotchas.md` holds the hard-won gotchas per area; this file holds the detail. When a feature changes, update its section here (and add a dated entry to `docs/changelog.md`).
 
 ## Pages
 
@@ -361,7 +361,7 @@ Theme tokens (oklch; `:root` = light, `.dark` = dark; the `<html>` class comes f
 
 ## Notes moved from the gotchas list
 
-Full original wording of entries that `CLAUDE.md` now summarizes.
+Full original wording of entries that `docs/gotchas.md` now summarizes.
 
 ### Audio channels (setting, detection, mono downmix)
 
