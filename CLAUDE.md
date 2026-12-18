@@ -166,6 +166,8 @@ Before changing code in one of these areas, read its section in `docs/gotchas.md
 
 Verify with `npm run test`, `npm run check`, `npm run format && npm run lint`, and dev-server smoke tests.
 
+**Don't run the whole test suite after every minor change.** For a small edit, run only the tests it touches (`npx vitest run <file or name pattern>`). Run the full `npm run test` only after meaningful or larger changes, such as a finished feature, a refactor across modules, or a change to shared code.
+
 `.env` (see `.env.example`): `DATABASE_URL`, `ORIGIN`, `BETTER_AUTH_SECRET`, optional `GATEWAY_DEV_TOKEN`, `TMDB_API_KEY`. `drizzle.config.ts` and the db client throw if `DATABASE_URL` is unset.
 
 ## Architecture
