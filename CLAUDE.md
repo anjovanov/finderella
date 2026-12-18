@@ -80,6 +80,7 @@ Short forms of the rules that can be broken from outside their own area. The ful
 - Server modules are opt-in: the file's path in `wuchale.config.js` plus `/* @wc-include */` on each user-facing literal (never headers, log lines or protocol values). Code outside a request (jobs, WebSocket handlers, `init`, watch-party rooms) has no viewer language, and text stored in the DB must be untranslated data: send or store codes, and word them at display time.
 - **Run `npm run test`, and any `npm run build` you mean to ship, with the dev server stopped.** Only the primary wuchale process compiles catalogs; next to a running dev server the message ids can disagree and tests return wrong strings. After `npx wuchale --clean`, run `npx vitest --clearCache`. Restart the dev server after changing `wuchale.config.js`.
 - Never edit `src/locales/data.js`, `plural.js` or `.wuchale/` (regenerated), and keep both adapters on `loader: 'custom'`.
+- Do not automatically translate strings after every minor change or new feature that we implement. Translations will be ran in bulk when I specifically instruct you to.
 
 ### Database / Drizzle
 
