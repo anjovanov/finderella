@@ -6,14 +6,19 @@ import { admin } from 'better-auth/plugins';
 import { sveltekitCookies } from 'better-auth/svelte-kit';
 import { getRequestEvent } from '$app/server';
 import { roleForNewUser, USER_ROLE } from '$lib/auth-roles';
+import { homeAuth, hubAccess } from '$lib/server/access';
 import { db } from '$lib/server/db';
 import { log } from '$lib/server/log';
 import { ensurePrimaryProfile } from '$lib/server/profiles';
 import { enforceSessionLimit } from '$lib/server/session-limit';
 import { countUsers, registrationOpen } from '$lib/server/site-settings';
 
+// One fixed address (ORIGIN), or on a home network whichever home address the
+// request used: the `.local` name and this computer's IP both sign in.
+const access = hubAccess();
+
 export const auth = betterAuth({
-	baseURL: env.ORIGIN,
+	...(access.mode === 'home' ? homeAuth(access.name) : { baseURL: env.ORIGIN }),
 	secret: env.BETTER_AUTH_SECRET,
 	database: drizzleAdapter(db, { provider: 'pg' }),
 	emailAndPassword: { enabled: true },

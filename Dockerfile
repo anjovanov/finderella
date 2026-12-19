@@ -34,7 +34,7 @@ RUN npm ci --omit=dev && npm cache clean --force
 FROM node:${NODE_VERSION}-bookworm-slim
 ENV NODE_ENV=production \
 	HOST=0.0.0.0 \
-	PORT=3000
+	PORT=9463
 WORKDIR /app
 # The gateway's config (pairing token) and cache folders, created here so the compose
 # file's named volumes start out owned by `node` instead of root.
@@ -42,5 +42,5 @@ RUN mkdir -p /home/node/.config/finderella-storage-gateway /home/node/.cache/fin
 	&& chown -R node:node /home/node/.config /home/node/.cache
 COPY --from=deps --chown=node:node /app ./
 USER node
-EXPOSE 3000
+EXPOSE 9463
 CMD ["sh", "-c", "node server/migrate.js && exec node server/index.js"]

@@ -41,3 +41,27 @@ export function probeWebSocket(path: string): Promise<boolean> {
 export function isLoopbackHost(hostname: string): boolean {
 	return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
 }
+
+/**
+ * Whether this browser can open `url`'s host. Names that end in `.local` only
+ * resolve on devices that speak multicast DNS, which the hub can't know for the
+ * device in front of it. The answer comes from another origin and can't be read,
+ * and doesn't need to be: any answer at all means the name resolved.
+ */
+export async function canReach(url: string): Promise<boolean> {
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
+	try {
+		// A static file: no session, no database.
+		await fetch(new URL('/robots.txt', url), {
+			mode: 'no-cors',
+			cache: 'no-store',
+			signal: controller.signal
+		});
+		return true;
+	} catch {
+		return false;
+	} finally {
+		clearTimeout(timer);
+	}
+}

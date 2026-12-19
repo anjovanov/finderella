@@ -3,17 +3,26 @@
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
 	import { branding } from '$lib/branding';
+	import { homePort, type AccessSummary } from '$lib/data/setup';
 	import { isLoopbackHost, probeWebSocket } from '$lib/setup-checks';
+	import HomeAddresses from './home-addresses.svelte';
 	import StatusRow from './status-row.svelte';
 
 	let {
-		configuredOrigin,
+		access,
 		nextHref
 	}: {
-		/** The address the server is configured for; null when it has none. */
-		configuredOrigin: string | null;
+		/** How the server is reached: any home-network address, or the one it is set up for. */
+		access: AccessSummary;
 		nextHref: string;
 	} = $props();
+
+	const home = $derived(access.mode === 'home' ? access.home : null);
+	/** The one address the server is configured for; null on a home network or without one. */
+	const configuredOrigin = $derived(access.mode === 'fixed' ? access.origin : null);
+	const homeReachable = $derived(!!home && (home.nameUrl !== null || home.ipUrls.length > 0));
+	/** What this computer's firewall has to let in before another device gets through. */
+	const firewallPort = $derived(home ? homePort(home) : null);
 
 	type Status = 'checking' | 'ok' | 'warn' | 'fail';
 	let address = $state<Status>('checking');
@@ -23,7 +32,8 @@
 
 	async function run() {
 		browserOrigin = location.origin;
-		insecure = location.protocol === 'http:' && !isLoopbackHost(location.hostname);
+		// Plain HTTP is how a home network is meant to be used: nothing to warn about there.
+		insecure = !home && location.protocol === 'http:' && !isLoopbackHost(location.hostname);
 		let expected: string | null;
 		try {
 			expected = configuredOrigin ? new URL(configuredOrigin).origin : null;
@@ -58,24 +68,59 @@
 	</Card.Header>
 	<Card.Content>
 		<ul class="flex flex-col gap-5">
-			<StatusRow status={address} title="Site address">
-				{#if address === 'checking'}
-					<p>Checking…</p>
-				{:else if address === 'ok'}
-					<p>This server is set up for the address you are using.</p>
-				{:else}
-					<p>
-						This server is set up for <code class="text-foreground">{configuredOrigin}</code>, but
-						you opened it at <code class="text-foreground">{browserOrigin}</code>. Signing in and
-						saving only work at the address it is set up for.
-					</p>
-					<p>
-						If <code class="text-foreground">{browserOrigin}</code> is the right one, set
-						<code class="text-foreground">ORIGIN</code> to it in the server's configuration and restart
-						the server.
-					</p>
-				{/if}
-			</StatusRow>
+			{#if home}
+				<StatusRow status={homeReachable ? 'ok' : 'warn'} title="Home network">
+					{#if homeReachable}
+						<p>Anyone on your home network can open this server at:</p>
+						<HomeAddresses {home} testName />
+					{/if}
+					{#if home.container}
+						<p>
+							This server runs in a container, which can't see the addresses of the computer it runs
+							on. People at home open that computer's IP address, with this server's port.
+						</p>
+					{:else if homeReachable}
+						<ul class="flex list-disc flex-col gap-1 pl-4">
+							<li>
+								On this computer, use the IP address or localhost. The name may not open here: some
+								systems can't look up a name they announce themselves.
+							</li>
+							<li>
+								Other devices on your network get through only once this computer's firewall allows
+								incoming connections on TCP port {firewallPort}.
+							</li>
+							<li>
+								Give this computer a fixed IP address in your router's settings, so the address
+								stays the same.
+							</li>
+						</ul>
+					{:else}
+						<p>
+							No home-network address was found on this computer. Other devices can reach it once it
+							is connected to your network.
+						</p>
+					{/if}
+				</StatusRow>
+			{:else}
+				<StatusRow status={address} title="Site address">
+					{#if address === 'checking'}
+						<p>Checking…</p>
+					{:else if address === 'ok'}
+						<p>This server is set up for the address you are using.</p>
+					{:else}
+						<p>
+							This server is set up for <code class="text-foreground">{configuredOrigin}</code>, but
+							you opened it at <code class="text-foreground">{browserOrigin}</code>. Signing in and
+							saving only work at the address it is set up for.
+						</p>
+						<p>
+							If <code class="text-foreground">{browserOrigin}</code> is the right one, set
+							<code class="text-foreground">ORIGIN</code> to it in the server's configuration and restart
+							the server.
+						</p>
+					{/if}
+				</StatusRow>
+			{/if}
 			<StatusRow status={sockets} title="Live connections">
 				{#if sockets === 'checking'}
 					<p>Checking…</p>

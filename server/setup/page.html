@@ -293,8 +293,112 @@
 				color: var(--primary);
 				border-radius: 0.25rem;
 			}
+			/* "Home network" or "Internet": two cards, the chosen one outlined. */
+			.choices {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 0.75rem;
+			}
+			.choice {
+				position: relative;
+				gap: 0.25rem;
+				padding: 0.875rem 1rem;
+				border: 1px solid var(--border);
+				border-radius: 1rem;
+				cursor: pointer;
+			}
+			.choice:has(input:checked) {
+				border-color: var(--primary);
+				background: color-mix(in oklch, var(--primary) 8%, transparent);
+			}
+			.choice:has(input:focus-visible) {
+				box-shadow: 0 0 0 3px color-mix(in oklch, var(--primary) 50%, transparent);
+			}
+			.choice input {
+				position: absolute;
+				width: 1px;
+				height: 1px;
+				opacity: 0;
+			}
+			.choice small {
+				color: var(--muted-foreground);
+				font-size: 0.8125rem;
+				font-weight: 400;
+			}
+			.option {
+				display: flex;
+				flex-direction: column;
+				gap: 1rem;
+			}
+			.option[hidden] {
+				display: none;
+			}
+			#form-address {
+				display: flex;
+				flex-direction: column;
+				gap: 1.25rem;
+			}
+			.addresses {
+				display: flex;
+				flex-direction: column;
+				gap: 0.5rem;
+				margin: 0;
+				padding: 0;
+				list-style: none;
+			}
+			.addresses li {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: baseline;
+				gap: 0.125rem 0.75rem;
+				padding: 0.625rem 1rem;
+				border-radius: 0.75rem;
+				background: var(--muted);
+			}
+			.addresses code {
+				font:
+					0.875rem ui-monospace,
+					'SF Mono',
+					Menlo,
+					Consolas,
+					monospace;
+				overflow-wrap: anywhere;
+			}
+			.addresses small {
+				color: var(--muted-foreground);
+				font-size: 0.8125rem;
+			}
+			/* Which address works where, and what has to be allowed. */
+			.notes {
+				display: flex;
+				flex-direction: column;
+				gap: 0.5rem;
+				margin: 0;
+				padding: 0 0 0 1.125rem;
+				color: var(--muted-foreground);
+				font-size: 0.8125rem;
+			}
+			.notes strong {
+				color: var(--foreground);
+				font-weight: 500;
+			}
+			/* The name field with its fixed ending beside it. */
+			.affix {
+				display: flex;
+				align-items: center;
+				gap: 0.5rem;
+				font-weight: 400;
+			}
+			.affix input {
+				max-width: 14rem;
+			}
+			.affix span {
+				color: var(--muted-foreground);
+				font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+			}
 			@media (max-width: 30rem) {
-				.grid {
+				.grid,
+				.choices {
 					grid-template-columns: 1fr;
 				}
 			}
@@ -397,22 +501,71 @@
 			</section>
 
 			<section id="view-address" hidden>
-				<h1>Site address</h1>
-				<p class="lede">
-					The address people open in a browser to reach this server. Sign-in only works at this
-					address.
-				</p>
+				<h1>How will people reach this server?</h1>
+				<p class="lede">This decides the address they open in a browser.</p>
 				<form id="form-address">
-					<label>
-						Address
-						<input id="origin" type="url" placeholder="https://stream.example.com" required />
-					</label>
+					<div class="choices" role="radiogroup" aria-label="Where it will be watched from">
+						<label class="choice">
+							<input type="radio" name="access" value="home" />
+							Home network
+							<small>Only devices on the same Wi-Fi or network as this computer.</small>
+						</label>
+						<label class="choice">
+							<input type="radio" name="access" value="internet" />
+							Internet, my own domain
+							<small>From anywhere, at an address such as stream.example.com.</small>
+						</label>
+					</div>
+
+					<div class="option" id="option-home" hidden>
+						<p class="hint">At home, people open either of these in a browser:</p>
+						<ul class="addresses" id="home-addresses"></ul>
+						<label>
+							Name
+							<span class="affix">
+								<input
+									id="local-name"
+									maxlength="63"
+									autocomplete="off"
+									autocapitalize="none"
+									spellcheck="false"
+								/>
+								<span id="local-suffix"></span>
+							</span>
+						</label>
+						<p class="result" id="name-result" role="status"></p>
+						<ul class="notes">
+							<li>
+								<strong>On this computer</strong>, use the IP address or
+								<code id="localhost-url"></code>. The name may not open here: some systems can't
+								look up a name they announce themselves.
+							</li>
+							<li>
+								<strong>On other devices</strong> on your network, either address works, but only
+								once this computer's firewall allows incoming connections on TCP port
+								<span id="firewall-port"></span>.
+							</li>
+							<li>
+								<strong>The name</strong> is easier to remember, but some devices can't open names
+								that end in <code>.local</code> (some TVs, older Android phones): they use the IP
+								address. Give this computer a fixed IP address in your router's settings, so it
+								stays the same.
+							</li>
+						</ul>
+					</div>
+
+					<div class="option" id="option-internet" hidden>
+						<label>
+							Address
+							<input id="origin" type="url" placeholder="https://stream.example.com" />
+						</label>
+						<p class="hint">
+							Your domain, as people will type it. Sign-in only works at this address, so it needs a
+							reverse proxy with TLS in front of this server that forwards to it, WebSocket upgrades
+							included. It can be changed later as <code>ORIGIN</code> in the configuration file.
+						</p>
+					</div>
 				</form>
-				<p class="hint">
-					Filled in with the address you are using now. If the server will sit behind a reverse
-					proxy with its own domain, enter that address instead. It can be changed later as
-					<code>ORIGIN</code> in the configuration file.
-				</p>
 				<p class="result bad" id="address-error" role="alert"></p>
 				<div class="row"><button type="submit" form="form-address">Finish setup</button></div>
 			</section>
@@ -430,11 +583,13 @@
 		<script>
 			'use strict';
 			const $ = (id) => document.getElementById(id);
-			const CHAPTERS = ['Code', 'This machine', 'Database', 'Site address', 'Start'];
+			const CHAPTERS = ['Code', 'This machine', 'Database', 'Address', 'Start'];
 			const VIEWS = ['code', 'checks', 'database', 'address', 'finish'];
 
 			let setupCode = '';
 			let preset = { database: false, origin: false };
+			/** What the server knows about its network; null when the address is already configured. */
+			let network = null;
 			let databaseOk = false;
 
 			function show(view) {
@@ -484,6 +639,7 @@
 					return;
 				}
 				preset = data.preset;
+				network = data.network;
 				const list = $('checks');
 				list.replaceChildren();
 				const add = (ok, title, detail) => {
@@ -637,30 +793,165 @@
 			$('database-next').addEventListener('click', () => {
 				if (!databaseOk) return;
 				if (preset.origin) return void finish();
-				if (!$('origin').value) $('origin').value = location.origin;
-				show('address');
+				showAddress();
 			});
 
-			// --- 4. Address, 5. Finish ---
-			$('form-address').addEventListener('submit', (event) => {
+			// --- 4. Address ---
+			const accessChoice = () =>
+				document.querySelector('input[name=access]:checked')?.value ?? 'internet';
+			/** `http://host[:port]`, without HTTP's own port. */
+			const homeUrl = (host) => 'http://' + host + (network.port === 80 ? '' : ':' + network.port);
+
+			function showAddress() {
+				if (!document.querySelector('input[name=access]:checked')) {
+					$('local-name').value = network.name;
+					$('local-suffix').textContent =
+						'.local' + (network.port === 80 ? '' : ':' + network.port);
+					$('localhost-url').textContent = homeUrl('localhost');
+					$('firewall-port').textContent = network.port;
+					// A domain is typed; the address in use is offered only when it could be one.
+					if (network.suggested === 'internet') $('origin').value = location.origin;
+					document.querySelector('input[name=access][value=' + network.suggested + ']').checked =
+						true;
+				}
+				renderAccess();
+				show('address');
+			}
+
+			function renderAccess() {
+				const home = accessChoice() === 'home';
+				$('option-home').hidden = !home;
+				$('option-internet').hidden = home;
+				$('origin').required = !home;
+				$('address-error').textContent = '';
+				if (home) renderHome();
+			}
+			for (const input of document.querySelectorAll('input[name=access]')) {
+				input.addEventListener('change', renderAccess);
+			}
+
+			function renderHome() {
+				const list = $('home-addresses');
+				list.replaceChildren();
+				const add = (url, note) => {
+					const li = document.createElement('li');
+					const code = document.createElement('code');
+					code.textContent = url;
+					const small = document.createElement('small');
+					small.textContent = note;
+					li.append(code, small);
+					list.append(li);
+				};
+				add(homeUrl(network.name + '.local'), 'the name, for other devices');
+				for (const address of network.addresses)
+					add(homeUrl(address), "this computer's IP address, works everywhere");
+				if (network.addresses.length === 0) {
+					setResult(
+						'name-result',
+						'warn',
+						"This computer doesn't seem to be on a home network: no address of one was found. Other devices may not be able to reach it."
+					);
+				} else {
+					void testName();
+				}
+			}
+
+			/** Whether this browser can open the name, and whether the name leads to this server. */
+			let nameTest = 0;
+			async function testName() {
+				const test = ++nameTest;
+				const name = network.name;
+				// Opened by that very name: nothing left to find out.
+				if (location.hostname === name + '.local') {
+					return setResult('name-result', 'ok', 'This browser opened the name: it works here.');
+				}
+				setResult('name-result', '', 'Trying ' + name + '.local from this browser…');
+				let works = false;
+				try {
+					const res = await fetch(homeUrl(name + '.local') + '/__setup/status', {
+						cache: 'no-store',
+						signal: AbortSignal.timeout(6000)
+					});
+					works = (await res.json()).boot === network.boot;
+				} catch {
+					// the name doesn't resolve here, or nothing answers
+				}
+				if (test !== nameTest || name !== network.name) return;
+				setResult(
+					'name-result',
+					works ? 'ok' : 'warn',
+					works
+						? 'This browser can open ' + name + '.local.'
+						: "This browser can't open " +
+								name +
+								'.local. Other devices may still be able to; on this one, use the IP address.'
+				);
+			}
+
+			/** A typed name: checked and announced by the server before it is shown as an address. */
+			let nameCheck = 0;
+			async function changeName() {
+				const check = ++nameCheck;
+				const typed = $('local-name').value.trim();
+				if (!typed || typed.toLowerCase() === network.name) {
+					// Back to the name in use: whatever was said about another one no longer applies.
+					$('local-name').value = network.name;
+					renderHome();
+					return;
+				}
+				let data;
+				try {
+					data = await post('/__setup/name', { name: typed });
+				} catch {
+					return;
+				}
+				if (check !== nameCheck) return;
+				if (!data.ok) return setResult('name-result', 'bad', data.error.message);
+				if (data.taken) {
+					return setResult(
+						'name-result',
+						'bad',
+						'Another device on this network already answers to ' +
+							data.name +
+							'.local. Pick another name.'
+					);
+				}
+				network.name = data.name;
+				$('local-name').value = data.name;
+				renderHome();
+			}
+			$('local-name').addEventListener('change', () => void changeName());
+
+			$('form-address').addEventListener('submit', async (event) => {
 				event.preventDefault();
 				$('address-error').textContent = '';
+				// Enter in the name field submits before `change` has been handled.
+				if (accessChoice() === 'home') await changeName();
+				if ($('name-result').classList.contains('bad')) return;
 				void finish();
 			});
+
+			// --- 5. Finish ---
+			const addressFields = () =>
+				preset.origin
+					? {}
+					: accessChoice() === 'home'
+						? { access: 'home', name: network.name }
+						: { access: 'internet', origin: $('origin').value };
 
 			async function finish() {
 				show('finish');
 				$('finish-error').textContent = '';
 				let data;
 				try {
-					data = await post('/__setup/finish', { ...databaseFields(), origin: $('origin').value });
+					data = await post('/__setup/finish', { ...databaseFields(), ...addressFields() });
 				} catch (err) {
 					if (err instanceof Error && err.message === 'code refused') return;
 					data = { ok: false, error: { message: 'The setup server did not answer.' } };
 				}
 				if (!data.ok) {
 					// Back to the step the problem belongs to.
-					if (data.error.code === 'origin') {
+					if (data.error.code === 'origin' && !preset.origin) {
 						show('address');
 						$('address-error').textContent = data.error.message;
 					} else if (data.error.code === 'migrate' || data.error.code === 'env-write') {

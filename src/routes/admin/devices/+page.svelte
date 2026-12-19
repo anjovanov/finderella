@@ -207,6 +207,7 @@
 <PairingDialog
 	bind:open={pairOpen}
 	pendingCodes={data.pendingCodes}
+	access={data.access}
 	canRunLocally={data.localGateway.available && !data.localGateway.gatewayId}
 />
 

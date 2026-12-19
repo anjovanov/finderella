@@ -5952,3 +5952,78 @@ msgstr "Se detuvo en {0}"
 #: src/lib/data/cast.ts
 msgid "Connected to {0}"
 msgstr "Conectado a {0}"
+
+#: src/lib/components/setup/step-checks.svelte
+msgid "Home network"
+msgstr ""
+
+#: src/lib/components/setup/step-checks.svelte
+msgid "Anyone on your home network can open this server at:"
+msgstr ""
+
+#: src/lib/components/setup/step-checks.svelte
+msgid "This server runs in a container, which can't see the addresses of the computer it runs on. People at home open that computer's IP address, with this server's port."
+msgstr ""
+
+#: src/lib/components/setup/step-checks.svelte
+msgid "Give this computer a fixed IP address in your router's settings, so the address stays the same."
+msgstr ""
+
+#: src/lib/components/setup/step-checks.svelte
+msgid "No home-network address was found on this computer. Other devices can reach it once it is connected to your network."
+msgstr ""
+
+#: src/lib/components/setup/step-done.svelte
+msgid "Where people at home open it"
+msgstr ""
+
+#~ msgid "The name"
+#~ msgstr ""
+
+#~ msgid "The name. Trying it from this browser…"
+#~ msgstr ""
+
+#: src/lib/components/setup/home-addresses.svelte
+msgid "The name. This browser can open it."
+msgstr ""
+
+#~ msgid "The name. This browser can't open it: use the IP address on this device."
+#~ msgstr ""
+
+#: src/lib/components/setup/home-addresses.svelte
+#: src/lib/components/setup/home-addresses.svelte
+msgid "Copy address"
+msgstr ""
+
+#~ msgid "This computer's IP address. Works on every device."
+#~ msgstr ""
+
+#: src/lib/components/setup/step-checks.svelte
+msgid "On this computer, use the IP address or localhost. The name may not open here: some systems can't look up a name they announce themselves."
+msgstr ""
+
+#. 0: firewallPort
+#: src/lib/components/setup/step-checks.svelte
+msgid "Other devices on your network get through only once this computer's firewall allows incoming connections on TCP port {0}."
+msgstr ""
+
+#: src/lib/components/setup/home-addresses.svelte
+msgid "The name, for other devices on your network."
+msgstr ""
+
+#: src/lib/components/setup/home-addresses.svelte
+msgid "The name, for other devices on your network. Trying it from this browser…"
+msgstr ""
+
+#: src/lib/components/setup/home-addresses.svelte
+msgid "The name, for other devices on your network. This browser can't open it: use the IP address here."
+msgstr ""
+
+#: src/lib/components/setup/home-addresses.svelte
+msgid "This computer's IP address. Works on every device, this computer included."
+msgstr ""
+
+#. 0: homePort(home)
+#: src/lib/components/setup/step-done.svelte
+msgid "If another device can't open them, allow incoming connections on TCP port {0} in this computer's firewall."
+msgstr ""

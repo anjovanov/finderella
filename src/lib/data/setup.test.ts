@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+	gatewayHubUrl,
+	homePort,
 	nextSetupStep,
 	parseMediaChoice,
 	previousSetupStep,
@@ -7,6 +9,7 @@ import {
 	setupGate,
 	setupQuery,
 	setupSteps,
+	type AccessSummary,
 	type SetupGateInput
 } from './setup';
 
@@ -132,5 +135,60 @@ describe('setup steps', () => {
 		expect(parseMediaChoice(null)).toBeNull();
 		expect(setupQuery('local', 'both')).toBe('?step=local&media=both');
 		expect(setupQuery('basics', null)).toBe('?step=basics');
+	});
+});
+
+describe('gatewayHubUrl', () => {
+	const home = (ipUrls: string[]): AccessSummary => ({
+		mode: 'home',
+		home: { nameUrl: 'http://finderella.local:3000', ipUrls, container: false }
+	});
+
+	it("is the page's address at a fixed address", () => {
+		expect(
+			gatewayHubUrl('https://stream.example.com', {
+				mode: 'fixed',
+				origin: 'https://stream.example.com'
+			})
+		).toBe('https://stream.example.com');
+	});
+
+	it("is this computer's IP when the page was opened by a name on a home network", () => {
+		const access = home(['http://192.168.1.50:3000', 'http://10.0.0.8:3000']);
+		expect(gatewayHubUrl('http://finderella.local:3000', access)).toBe('http://192.168.1.50:3000');
+		expect(gatewayHubUrl('http://localhost:3000', access)).toBe('http://192.168.1.50:3000');
+	});
+
+	it('keeps an IP address the page was opened at', () => {
+		expect(gatewayHubUrl('http://10.0.0.8:3000', home(['http://192.168.1.50:3000']))).toBe(
+			'http://10.0.0.8:3000'
+		);
+	});
+
+	it("keeps the page's address when no IP is known", () => {
+		expect(gatewayHubUrl('http://localhost:3000', home([]))).toBe('http://localhost:3000');
+	});
+});
+
+describe('homePort', () => {
+	const home = (nameUrl: string | null, ipUrls: string[]) => ({
+		nameUrl,
+		ipUrls,
+		container: false
+	});
+
+	it("is the port of the hub's addresses", () => {
+		expect(homePort(home('http://finderella.local:9463', ['http://192.168.1.50:9463']))).toBe(
+			'9463'
+		);
+		expect(homePort(home('http://finderella.local:9463', []))).toBe('9463');
+	});
+
+	it("is 80 when the address leaves HTTP's own port out", () => {
+		expect(homePort(home(null, ['http://192.168.1.50']))).toBe('80');
+	});
+
+	it('is nothing without an address', () => {
+		expect(homePort(home(null, []))).toBeNull();
 	});
 });

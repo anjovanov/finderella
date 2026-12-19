@@ -41,7 +41,8 @@ export interface LocalHubUrlInput {
 export function localHubUrl(input: LocalHubUrlInput): string {
 	if (input.override) return input.override;
 	if (input.dev) return input.origin || 'http://localhost:5173';
-	const port = input.port || '3000';
+	// The production server's default (`DEFAULT_PORT`, server/access.js; a test ties the two).
+	const port = input.port || '9463';
 	const bound = input.host?.trim();
 	// Listening on every interface (the default) includes loopback.
 	const host = !bound || bound === '0.0.0.0' || bound === '::' ? '127.0.0.1' : bound;

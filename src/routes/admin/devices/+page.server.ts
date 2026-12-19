@@ -20,6 +20,7 @@ import {
 } from '$lib/server/trickplay/bulk';
 import { GATEWAY_CLOSE_REVOKED, LibraryKind } from '@finderella/protocol';
 import { addLibraryErrorMessage } from '$lib/data/library-path';
+import { accessSummary } from '$lib/server/access';
 import { listDevices } from '$lib/server/gateways/devices';
 import { addLibrary } from '$lib/server/gateways/libraries';
 import { createPairingCode, pendingPairingCodes } from '$lib/server/gateways/pairing';
@@ -44,6 +45,8 @@ export const load: PageServerLoad = async ({ url }) => {
 		markersJob: markersJobStatus(),
 		markersEnabled: siteSettings.markersEnabled,
 		localGateway,
+		/** How the hub is reached: the pairing dialog's install command needs an address a device can dial. */
+		access: accessSummary(url),
 		events
 	};
 };

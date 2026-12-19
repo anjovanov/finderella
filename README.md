@@ -51,7 +51,7 @@ empty folder, add a `.env` next to it (the variables are listed at the top of th
 file: `ORIGIN`, `BETTER_AUTH_SECRET`, `POSTGRES_PASSWORD`), then:
 
 ```sh
-docker compose up -d   # hub on :3000 + PostgreSQL; migrations run on start
+docker compose up -d   # hub on :9463 + PostgreSQL; migrations run on start
 ```
 
 **Release tarball** (Node.js 22+, PostgreSQL):
@@ -59,13 +59,33 @@ docker compose up -d   # hub on :3000 + PostgreSQL; migrations run on start
 ```sh
 tar xzf finderella-hub-<version>.tar.gz && cd finderella-hub-<version>
 npm ci --omit=dev
-npm start                  # serves the app + storage-gateway WebSocket on :3000
+npm start                  # serves the app + storage-gateway WebSocket on :9463
 ```
 
 The first start has no configuration, so it serves a setup page instead: open the address
 it prints, enter the code from the terminal, and it checks PostgreSQL, writes `.env`,
 creates the tables and starts the hub. (To configure by hand instead: `cp .env.example
 .env`, fill it in, `npm run db:migrate:deploy`, `npm start`.)
+
+The server listens on port **9463**; `PORT` in `.env` changes it.
+
+The setup page also asks how people will reach the server:
+
+- **Home network.** Nothing to type. Everyone on the same network opens
+  `http://finderella.local:9463` (a name the server announces itself) or this computer's
+  IP address, such as `http://192.168.1.50:9463`. Both sign in. The server answers at
+  home-network addresses only. In `.env` this is `FINDERELLA_ACCESS=home`.
+  - **On the server's own computer**, use the IP address or `http://localhost:9463`. The
+    name may not open there: some systems can't look up a name they announce themselves.
+  - **On any other device on the network**, either address works, but only once the
+    server computer's firewall allows incoming connections on TCP port 9463 (with ufw:
+    `sudo ufw allow 9463/tcp`; Windows asks the first time the server starts). The name
+    also needs mDNS, UDP port 5353, which ufw lets through by default.
+  - Some devices can't open names ending in `.local` (some TVs, older Android phones);
+    they use the IP address, so give the computer a fixed one in your router.
+- **Internet, your own domain.** One address, such as `https://stream.example.com`
+  (`ORIGIN` in `.env`), behind a reverse proxy as described below. Sign-in only works at
+  that address.
 
 **From source:**
 
@@ -81,9 +101,10 @@ The two values on the build line are placeholders the build needs to be present;
 connects with them and nothing is kept. `npm start` then opens the same setup page as the
 tarball. A source checkout that hasn't been built refuses to start and says so.
 
-Put a TLS reverse proxy in front (nginx/Caddy) and make sure WebSocket upgrades
-are forwarded on `/gateway/ws` and `/ws/together` (nginx: `proxy_set_header Upgrade $http_upgrade;
-proxy_set_header Connection "upgrade";`).
+For a server reached over the internet, put a TLS reverse proxy in front (nginx/Caddy)
+and make sure WebSocket upgrades are forwarded on `/gateway/ws` and `/ws/together` (nginx:
+`proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade";`). A
+home-network server needs none: devices connect to it directly.
 
 Open the site. A new hub shows a short setup wizard: it checks the address and WebSocket
 forwarding, creates the administrator account and connects your media.

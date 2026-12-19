@@ -2,13 +2,13 @@ import { existsSync } from 'node:fs';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { APIError } from 'better-auth/api';
 import { LibraryKind } from '@finderella/protocol';
-import { env } from '$env/dynamic/private';
 import { authErrorMessage } from '$lib/auth-messages';
 import { isAdmin } from '$lib/auth-roles';
 import { APP_NAME_MAX } from '$lib/data/branding';
 import { addLibraryErrorMessage } from '$lib/data/library-path';
 import { isLocale } from '$lib/data/locale';
 import { parseMediaChoice, resolveSetupStep, setupQuery } from '$lib/data/setup';
+import { accessSummary } from '$lib/server/access';
 import { auth } from '$lib/server/auth';
 import { listDevices } from '$lib/server/gateways/devices';
 import { addLibrary } from '$lib/server/gateways/libraries';
@@ -52,8 +52,11 @@ export const load: PageServerLoad = async (event) => {
 	const base = {
 		step,
 		media,
-		/** What the hub believes its address is; the checks compare it with the browser's. */
-		configuredOrigin: env.ORIGIN || null
+		/**
+		 * How the hub is reached: the addresses it hands out on a home network, or the
+		 * one address it is set up for, which the checks compare with the browser's.
+		 */
+		access: accessSummary(event.url)
 	};
 	if (!hasUsers) return { ...base, wizard: null };
 

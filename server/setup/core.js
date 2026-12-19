@@ -4,8 +4,12 @@
  * file are written, how a PostgreSQL failure is explained, and the setup code.
  */
 import { randomInt, timingSafeEqual } from 'node:crypto';
+import { isHomeAccess } from '../access.js';
 
-/** What the hub can't start without. */
+/**
+ * What the hub can't start without. `ORIGIN` is the one exception: a hub on a
+ * home network (`FINDERELLA_ACCESS=home`) has no single address and needs none.
+ */
 export const REQUIRED_CONFIG = ['DATABASE_URL', 'ORIGIN', 'BETTER_AUTH_SECRET'];
 
 /** `.env.example`'s value: copied but never filled in. */
@@ -23,6 +27,7 @@ export const MIN_NODE_MAJOR = 22;
  */
 export function missingConfig(env) {
 	return REQUIRED_CONFIG.filter((name) => {
+		if (name === 'ORIGIN' && isHomeAccess(env)) return false;
 		const value = (env[name] ?? '').trim();
 		return !value || (name === 'DATABASE_URL' && value === PLACEHOLDER_DATABASE_URL);
 	});

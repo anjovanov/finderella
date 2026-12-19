@@ -131,3 +131,53 @@ export function setupQuery(step: SetupStep, media: MediaChoice | null): string {
 	if (media) params.set('media', media);
 	return `?${params}`;
 }
+
+/** The addresses a hub on a home network is opened at. */
+export interface HomeAddresses {
+	/** `http://<name>.local[:port]`; null when the hub isn't announcing a name. */
+	nameUrl: string | null;
+	/** `http://<this computer's IP>[:port]`, one per network card on the home network. */
+	ipUrls: string[];
+	/** The hub runs in a container and can't see the address of the computer it runs on. */
+	container: boolean;
+}
+
+/** How the hub is reached: at any address on a home network, or at one fixed address. */
+export type AccessSummary =
+	| { mode: 'home'; home: HomeAddresses }
+	/** `origin`: the configured `ORIGIN`; null when there is none (the dev server). */
+	| { mode: 'fixed'; origin: string | null };
+
+/**
+ * The hub address a storage gateway on another machine is told to dial: the
+ * address of the page showing the install command, except on a home network
+ * when that page was opened by a name. The device may not be able to resolve
+ * `.local` names (Linux without Avahi can't), and `localhost` there is the
+ * device itself, so the command carries this computer's IP address instead.
+ */
+export function gatewayHubUrl(pageOrigin: string, access: AccessSummary): string {
+	if (access.mode !== 'home' || access.home.ipUrls.length === 0) return pageOrigin;
+	let hostname: string;
+	try {
+		hostname = new URL(pageOrigin).hostname;
+	} catch {
+		return pageOrigin;
+	}
+	// Opened by an IP address already: that one is known to reach the hub.
+	return /^[\d.]+$/.test(hostname) ? pageOrigin : access.home.ipUrls[0];
+}
+
+/**
+ * The port in a home-network hub's addresses: what this computer's firewall has
+ * to let in before another device can open them. Null when no address is known.
+ */
+export function homePort(home: HomeAddresses): string | null {
+	const url = home.ipUrls[0] ?? home.nameUrl;
+	if (!url) return null;
+	try {
+		// Left out of the address when it is HTTP's own.
+		return new URL(url).port || '80';
+	} catch {
+		return null;
+	}
+}

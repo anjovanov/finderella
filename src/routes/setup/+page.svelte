@@ -15,6 +15,7 @@
 	import StepMedia from '$lib/components/setup/step-media.svelte';
 	import StepRemote from '$lib/components/setup/step-remote.svelte';
 	import {
+		gatewayHubUrl,
 		nextSetupStep,
 		previousSetupStep,
 		setupQuery,
@@ -65,7 +66,7 @@
 		<SetupProgress {steps} current={step} />
 
 		{#if step === 'checks'}
-			<StepChecks configuredOrigin={data.configuredOrigin} nextHref={href('account')} />
+			<StepChecks access={data.access} nextHref={href('account')} />
 		{:else if step === 'account'}
 			<StepAccount {form} {backHref} />
 		{:else if wizard}
@@ -98,7 +99,7 @@
 				<StepRemote
 					devices={remoteDevices}
 					pendingCodes={wizard.pendingCodes}
-					hubUrl={page.url.origin}
+					hubUrl={gatewayHubUrl(page.url.origin, data.access)}
 					{nextHref}
 					{backHref}
 				/>
@@ -111,7 +112,7 @@
 					{backHref}
 				/>
 			{:else}
-				<StepDone devices={wizard.devices} {backHref} />
+				<StepDone devices={wizard.devices} access={data.access} {backHref} />
 			{/if}
 		{/if}
 	</div>

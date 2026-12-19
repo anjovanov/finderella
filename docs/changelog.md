@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-19
+
+**Home network or your own domain** (no schema change; new runtime dependency `multicast-dns`).
+
+- The setup page of a new server asks **how people will reach it**: on the **home network**, or over the **internet at a domain of your own**. Before, it asked for one site address and nothing else worked.
+- **Home network** needs nothing typed. The server is opened at `http://finderella.local:9463` (a name it announces on the network itself; the name can be changed) or at the computer's IP address, such as `http://192.168.1.50:9463`. Signing in and saving work at both, at `localhost`, and at any other address of the computer on the home network, so a new IP address from the router no longer locks anyone out.
+- A home-network server answers at home-network addresses only. Asked for by any other address, it shows a short page that says how to switch to a domain.
+- The first step of the setup wizard lists those addresses with copy buttons, and says whether the browser in front of you can open the `.local` name. Some devices can't (some TVs, older Android phones, Linux without Avahi): they use the IP address. The last step shows the addresses once more.
+- Both setup pages say which address works where: on the server's own computer the IP address or `localhost` (the name may not open there), on other devices either address, and only once the computer's firewall allows incoming connections on the server's port.
+- **Internet, my own domain** is the address field as before (`ORIGIN`), and works as before.
+- On a home network, the install command for a storage gateway on another machine carries the computer's IP address when the page was opened by name or at `localhost`, because the other machine may not be able to open either.
+- An existing server keeps its one address. To switch it to the home network, set `FINDERELLA_ACCESS=home` in `.env` (and optionally `FINDERELLA_LOCAL_NAME`) and restart. With Docker, the `.local` name additionally needs `network_mode: host`.
+- Not covered: the name is only announced by the production server (`npm start`), not by `npm run dev`.
+
+**New default port: 9463** (no schema change).
+
+- The server listens on port 9463 instead of 3000, which many other programs use by default. The Docker image and `docker-compose.yml` use 9463 too, and `PORT` still overrides it.
+- **Upgrading moves a server that never set `PORT`.** Point the reverse proxy and any firewall rule at 9463, and run `finderella-storage-gateway change-hub-url` on devices that were paired at an address with `:3000` in it. To stay on the old port instead, set `PORT=3000` (with Docker, also publish `3000:3000` in the compose file).
+
 ## 2026-12-17
 
 **Tidier home page rows** (no schema change).

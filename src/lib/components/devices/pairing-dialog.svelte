@@ -5,15 +5,19 @@
 	import * as Dialog from '$lib/components/ui/dialog';
 	import * as Field from '$lib/components/ui/field';
 	import { Input } from '$lib/components/ui/input';
+	import { gatewayHubUrl, type AccessSummary } from '$lib/data/setup';
 	import { PairingFlow } from '$lib/pairing-flow.svelte';
 	import PairingCodePanel from './pairing-code-panel.svelte';
 
 	let {
 		open = $bindable(false),
 		pendingCodes,
+		access,
 		canRunLocally = false
 	}: {
 		open?: boolean;
+		/** How the hub is reached: decides the address in the install command. */
+		access: AccessSummary;
 		/** Unclaimed, unexpired codes from the loader — a code leaving this list means it was used. */
 		pendingCodes: { code: string }[];
 		/** The hub can run the bundled gateway on its own machine, and doesn't yet. */
@@ -108,7 +112,7 @@
 				</Dialog.Description>
 			</Dialog.Header>
 
-			<PairingCodePanel {flow} hubUrl={page.url.origin} />
+			<PairingCodePanel {flow} hubUrl={gatewayHubUrl(page.url.origin, access)} />
 
 			<Dialog.Footer>
 				{#if flow.expired}

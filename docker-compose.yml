@@ -7,7 +7,13 @@
 #   FINDERELLA_VERSION=0.1.0               # optional, pins a release (default: latest)
 #
 # then `docker compose up -d` and open the site. Put a TLS reverse proxy in front of port
-# 3000 that forwards WebSocket upgrades (see the README).
+# 9463 that forwards WebSocket upgrades (see the README).
+#
+# On a home network, without a domain: add FINDERELLA_ACCESS=home. The hub is then opened
+# at this computer's IP address (http://192.168.x.x:9463) from any device at home, and
+# ORIGIN is not used (it still has to be set: http://localhost:9463 will do). The name
+# http://finderella.local:9463 only works when the hub service runs with
+# `network_mode: host`, because a container's own network can't announce it.
 #
 # Media on this same machine: set MEDIA_DIR in `.env` to the folder that holds your media
 # (it is mounted at /media in the hub's container), then pick "This machine" in the setup
@@ -15,7 +21,7 @@
 # itself; library paths are container paths, e.g. /media/Movies.
 #
 # The separate `gateway` service below is the older way to do the same (pair it with
-# `docker compose run --rm gateway pair --hub http://hub:3000 --code <code>`, then
+# `docker compose run --rm gateway pair --hub http://hub:9463 --code <code>`, then
 # `docker compose --profile local-gateway up -d`). Use one or the other.
 # See docs/gateway-install.md for the details.
 
@@ -46,10 +52,12 @@ services:
     environment:
       DATABASE_URL: postgres://finderella:${POSTGRES_PASSWORD}@db:5432/finderella
       ORIGIN: ${ORIGIN:?set ORIGIN in .env}
+      FINDERELLA_ACCESS: ${FINDERELLA_ACCESS:-}
+      FINDERELLA_LOCAL_NAME: ${FINDERELLA_LOCAL_NAME:-}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
       TMDB_API_KEY: ${TMDB_API_KEY:-}
     ports:
-      - '3000:3000'
+      - '9463:9463'
     volumes:
       # For the gateway the hub runs itself ("This machine"). Read-write: downloaded
       # subtitles are saved next to the video.

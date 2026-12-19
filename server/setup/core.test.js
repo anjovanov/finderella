@@ -26,6 +26,12 @@ describe('missingConfig', () => {
 		expect(missingConfig({ ...full, ORIGIN: '  ' })).toEqual(['ORIGIN']);
 	});
 
+	it('needs no ORIGIN on a home network', () => {
+		const rest = { DATABASE_URL: full.DATABASE_URL, BETTER_AUTH_SECRET: full.BETTER_AUTH_SECRET };
+		expect(missingConfig({ ...rest, FINDERELLA_ACCESS: 'home' })).toEqual([]);
+		expect(missingConfig({ ...rest, FINDERELLA_ACCESS: 'internet' })).toEqual(['ORIGIN']);
+	});
+
 	it('treats the example file placeholder as unset', () => {
 		expect(
 			missingConfig({ ...full, DATABASE_URL: 'postgres://user:password@host:port/db-name' })

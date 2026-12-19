@@ -18,7 +18,17 @@ import {
 	writeFileSync
 } from 'node:fs';
 import http from 'node:http';
+import { networkInterfaces } from 'node:os';
 import { dirname } from 'node:path';
+import {
+	accessConfig,
+	DEFAULT_LOCAL_NAME,
+	homeUrl,
+	isHomeHost,
+	lanInterfaces,
+	normalizeLocalName
+} from '../access.js';
+import { announceLocalName, freeLocalName, localNameTaken } from '../mdns.js';
 import { runMigrations } from '../migrate.js';
 import {
 	buildDatabaseUrl,
@@ -113,7 +123,59 @@ export function runSetup({ port, host, envFile }) {
 	const guard = createCodeGuard(code);
 	// A database URL that is already configured is tested and kept, never shown.
 	const presetDatabase = !missingConfig(process.env).includes('DATABASE_URL');
+	// How the server is reached is already decided: an ORIGIN, or FINDERELLA_ACCESS=home.
 	const presetOrigin = !missingConfig(process.env).includes('ORIGIN');
+	// Tells the page that the server answering at the `.local` name is this one.
+	const boot = randomBytes(12).toString('hex');
+
+	/**
+	 * The `.local` name on offer, announced while the page is open so the browser
+	 * can try it. Started by the first unlock, never for a visitor without the code.
+	 * @type {{ name: string, announcer: ReturnType<typeof announceLocalName> } | null}
+	 */
+	let local = null;
+	/** @type {Promise<string> | null} */
+	let localStarting = null;
+	function localName() {
+		localStarting ??= freeLocalName(DEFAULT_LOCAL_NAME).then((name) => {
+			local = {
+				name,
+				announcer: announceLocalName(name, { log: (message) => console.log(`setup: ${message}`) })
+			};
+			return name;
+		});
+		return localStarting;
+	}
+
+	/**
+	 * What `.env` gets for the address, or a Refusal when the form's choice is unusable.
+	 * @param {Record<string, unknown>} body
+	 * @returns {Record<string, string>}
+	 */
+	function addressValues(body) {
+		if (presetOrigin) {
+			const access = accessConfig(process.env);
+			return access.mode === 'home'
+				? { FINDERELLA_ACCESS: 'home', FINDERELLA_LOCAL_NAME: access.name }
+				: { ORIGIN: /** @type {string} */ (access.origin) };
+		}
+		if (text(body.access) === 'home') {
+			const name = normalizeLocalName(text(body.name) || DEFAULT_LOCAL_NAME);
+			if (!name) {
+				throw new Refusal(
+					400,
+					'The name can hold letters, digits and hyphens, such as "movies".',
+					'origin'
+				);
+			}
+			return { FINDERELLA_ACCESS: 'home', FINDERELLA_LOCAL_NAME: name };
+		}
+		const origin = normalizeOrigin(text(body.origin));
+		if (!origin) {
+			throw new Refusal(400, 'The address must look like https://stream.example.com.', 'origin');
+		}
+		return { ORIGIN: origin };
+	}
 
 	/**
 	 * The connection the form describes, or the configured one.
@@ -195,8 +257,13 @@ export function runSetup({ port, host, envFile }) {
 			const path = new URL(req.url ?? '/', 'http://setup').pathname;
 
 			if (req.method === 'GET' || req.method === 'HEAD') {
-				// The page polls this after "Finish" to learn when the hub has taken over.
-				if (path === '/__setup/status') return sendJson(res, 200, { setup: true });
+				// The page polls this after "Finish" to learn when the hub has taken over, and
+				// reads it at the `.local` name (another origin, hence the header) to see
+				// whether this browser can open that name. Inert: it says nothing but "setup".
+				if (path === '/__setup/status') {
+					res.setHeader('access-control-allow-origin', '*');
+					return sendJson(res, 200, { setup: true, boot });
+				}
 				if (path !== '/') {
 					res.writeHead(302, { location: '/', 'cache-control': 'no-store' });
 					return res.end();
@@ -231,8 +298,39 @@ export function runSetup({ port, host, envFile }) {
 						needed: MIN_NODE_MAJOR
 					},
 					envFile: { path: envFile, writable: envFileWritable(envFile) },
-					preset: { database: presetDatabase, origin: presetOrigin }
+					preset: { database: presetDatabase, origin: presetOrigin },
+					network: presetOrigin
+						? null
+						: {
+								port,
+								boot,
+								name: await localName(),
+								addresses: lanInterfaces(networkInterfaces()).map((iface) => iface.address),
+								// Opened at a home-network address: that is most likely how it will be used.
+								suggested: isHomeHost(req.headers.host) ? 'home' : 'internet'
+							}
 				});
+			}
+
+			// Another `.local` name was typed: is it free, and from now on the one announced.
+			if (path === '/__setup/name') {
+				const name = normalizeLocalName(text(body.name));
+				if (!name) {
+					return sendJson(res, 200, {
+						ok: false,
+						error: {
+							code: 'name',
+							message: 'The name can hold letters, digits and hyphens, such as "movies".'
+						}
+					});
+				}
+				await localName();
+				const taken = name !== local?.name && (await localNameTaken(name));
+				if (!taken && local && local.name !== name) {
+					local.name = name;
+					local.announcer.rename(name);
+				}
+				return sendJson(res, 200, { ok: true, name, taken });
 			}
 
 			if (path === '/__setup/database') {
@@ -241,16 +339,7 @@ export function runSetup({ port, host, envFile }) {
 
 			if (path === '/__setup/finish') {
 				if (finishing) throw new Refusal(409, 'Setup is already finishing.');
-				const origin = presetOrigin
-					? /** @type {string} */ (process.env.ORIGIN)
-					: normalizeOrigin(text(body.origin));
-				if (!origin) {
-					throw new Refusal(
-						400,
-						'The site address must look like https://stream.example.com.',
-						'origin'
-					);
-				}
+				const address = addressValues(body);
 				const database = databaseFrom(body);
 				const found = await inspect(database);
 				if (!found.ok) return sendJson(res, 200, found);
@@ -274,7 +363,7 @@ export function runSetup({ port, host, envFile }) {
 
 				const values = {
 					DATABASE_URL: database.url,
-					ORIGIN: origin,
+					...address,
 					// Kept when one is already set: changing it signs everyone out.
 					BETTER_AUTH_SECRET: missingConfig(process.env).includes('BETTER_AUTH_SECRET')
 						? randomBytes(32).toString('base64')
@@ -301,8 +390,10 @@ export function runSetup({ port, host, envFile }) {
 				Object.assign(process.env, values);
 
 				sendJson(res, 200, { ok: true });
-				// Once the answer is out, free the port for the hub.
+				// Once the answer is out, free the port for the hub. The hub announces the
+				// name itself (server/index.js), when the choice was the home network.
 				res.once('finish', () => {
+					void local?.announcer.stop();
 					server.close(() => resolve(undefined));
 					server.closeAllConnections();
 				});
@@ -314,13 +405,19 @@ export function runSetup({ port, host, envFile }) {
 
 		server.once('error', reject);
 		server.listen(port, host, () => {
-			const shown = host === '0.0.0.0' || host === '::' ? 'localhost' : host;
+			const everywhere = host === '0.0.0.0' || host === '::';
+			const shown = everywhere ? 'localhost' : host;
+			// From another computer: the addresses this machine has on the home network.
+			const others = everywhere
+				? lanInterfaces(networkInterfaces()).map((iface) => `${homeUrl(iface.address, port)}/`)
+				: [];
 			console.log(
 				[
 					'',
 					'  Finderella is not set up yet.',
 					'',
-					`  Open   http://${shown}:${port}/   (or this machine's address, from another computer)`,
+					`  Open   http://${shown}:${port}/`,
+					...others.map((url) => `         ${url}   (from another computer)`),
 					`  Code   ${code}`,
 					'',
 					'  The page checks PostgreSQL, writes the configuration and starts the server.',

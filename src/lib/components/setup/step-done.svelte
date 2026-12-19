@@ -4,19 +4,29 @@
 	import * as Card from '$lib/components/ui/card';
 	import { branding } from '$lib/branding';
 	import type { Device } from '$lib/components/devices/types';
+	import { homePort, type AccessSummary } from '$lib/data/setup';
 	import plural from '$lib/plural';
+	import HomeAddresses from './home-addresses.svelte';
 	import StepBack from './step-back.svelte';
 
 	let {
 		devices,
+		access,
 		backHref
 	}: {
 		devices: Device[];
+		/** How the server is reached; on a home network its addresses are shown once more. */
+		access: AccessSummary;
 		/** Where "Back" leads; null = no way back from here. */
 		backHref: string | null;
 	} = $props();
 
 	const libraryCount = $derived(devices.reduce((n, device) => n + device.libraries.length, 0));
+	const home = $derived(
+		access.mode === 'home' && (access.home.nameUrl !== null || access.home.ipUrls.length > 0)
+			? access.home
+			: null
+	);
 	let finishing = $state(false);
 </script>
 
@@ -36,7 +46,17 @@
 			{/if}
 		</Card.Description>
 	</Card.Header>
-	<Card.Content>
+	<Card.Content class="flex flex-col gap-5">
+		{#if home}
+			<div class="flex flex-col gap-2">
+				<p class="text-sm font-medium">Where people at home open it</p>
+				<HomeAddresses {home} />
+				<p class="text-sm text-muted-foreground">
+					If another device can't open them, allow incoming connections on TCP port {homePort(home)}
+					in this computer's firewall.
+				</p>
+			</div>
+		{/if}
 		<p class="text-sm text-muted-foreground">
 			Devices, users, subtitles, branding and everything you chose here are under Admin, in the menu
 			at the top right.
