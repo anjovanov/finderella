@@ -5,6 +5,11 @@ yarn.lock
 bun.lock
 bun.lockb
 
+# Agent skills: installed from elsewhere (skills-lock.json), not ours to format
+/.claude/skills/
+/.agents/skills/
+/skills-lock.json
+
 # Miscellaneous
 /static/
 /drizzle/
