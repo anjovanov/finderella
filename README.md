@@ -67,6 +67,15 @@ it prints, enter the code from the terminal, and it checks PostgreSQL, writes `.
 creates the tables and starts the hub. (To configure by hand instead: `cp .env.example
 .env`, fill it in, `npm run db:migrate:deploy`, `npm start`.)
 
+On a rented server (VPS) the terminal prints the server's public address first, so the
+page can be opened from your own computer. It finds that address on the server's own
+network card, where most providers put it. AWS, Google Cloud, Azure and Oracle keep it
+off the machine: there, type the instance's public IP and the port yourself. If the page
+doesn't open, allow the port in the provider's firewall. That address is plain HTTP, so
+the setup code and the database password are not encrypted on the way; to avoid that,
+open `http://localhost:9463` through an SSH tunnel instead
+(`ssh -L 9463:localhost:9463 user@server`).
+
 The server listens on port **9463**; `PORT` in `.env` changes it.
 
 The setup page also asks how people will reach the server:
@@ -77,10 +86,11 @@ The setup page also asks how people will reach the server:
   home-network addresses only. In `.env` this is `FINDERELLA_ACCESS=home`.
   - **On the server's own computer**, use the IP address or `http://localhost:9463`. The
     name may not open there: some systems can't look up a name they announce themselves.
-  - **On any other device on the network**, either address works, but only once the
-    server computer's firewall allows incoming connections on TCP port 9463 (with ufw:
-    `sudo ufw allow 9463/tcp`; Windows asks the first time the server starts). The name
-    also needs mDNS, UDP port 5353, which ufw lets through by default.
+  - **On any other device on the network**, either address works. If a device can't
+    connect, the server computer's firewall may be in the way: allow incoming connections
+    on TCP port 9463 (with ufw: `sudo ufw allow 9463/tcp`; Windows asks the first time
+    the server starts, and some systems have no firewall switched on). The name also
+    needs mDNS, UDP port 5353, which ufw lets through by default.
   - Some devices can't open names ending in `.local` (some TVs, older Android phones);
     they use the IP address, so give the computer a fixed one in your router.
 - **Internet, your own domain.** One address, such as `https://stream.example.com`

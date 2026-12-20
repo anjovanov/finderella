@@ -8,10 +8,12 @@ import {
 	homeUrl,
 	hostRefusedPage,
 	isHomeHost,
+	isPublicIpv4,
 	lanInterfaces,
 	listenPort,
 	normalizeLocalName,
 	parseHost,
+	publicAddresses,
 	sameSubnet
 } from './access.js';
 
@@ -182,6 +184,73 @@ describe('lanInterfaces', () => {
 		expect(
 			lanInterfaces({
 				eth0: [
+					{ address: '203.0.113.9', netmask: '255.255.255.0', family: 'IPv4', internal: false }
+				]
+			})
+		).toEqual([]);
+	});
+});
+
+describe('isPublicIpv4', () => {
+	it('is an address the internet routes', () => {
+		for (const address of ['203.0.113.9', '8.8.8.8', '172.32.0.1', '100.128.0.1']) {
+			expect(isPublicIpv4(address), address).toBe(true);
+		}
+	});
+
+	it('is not a private address, a reserved range or anything else', () => {
+		for (const address of [
+			'192.168.1.50',
+			'10.0.0.4',
+			'172.31.5.9',
+			'127.0.0.1',
+			'169.254.10.10',
+			'100.101.102.103',
+			'198.18.0.1',
+			'0.0.0.0',
+			'224.0.0.251',
+			'255.255.255.255',
+			'fe80::1',
+			'example.com'
+		]) {
+			expect(isPublicIpv4(address), address).toBe(false);
+		}
+	});
+});
+
+describe('publicAddresses', () => {
+	it("is empty at home, where the public address is the router's", () => {
+		expect(publicAddresses(INTERFACES)).toEqual([]);
+	});
+
+	it('is what a rented server has on its network card, without its private ones', () => {
+		expect(
+			publicAddresses({
+				lo: [{ address: '127.0.0.1', netmask: '255.0.0.0', family: 'IPv4', internal: true }],
+				eth0: [
+					{ address: '203.0.113.9', netmask: '255.255.240.0', family: 'IPv4', internal: false },
+					{ address: '10.19.0.5', netmask: '255.255.0.0', family: 'IPv4', internal: false },
+					{
+						address: '2001:db8::1',
+						netmask: 'ffff:ffff:ffff:ffff::',
+						family: 'IPv6',
+						internal: false
+					}
+				],
+				eth1: [
+					{ address: '10.110.0.2', netmask: '255.255.240.0', family: 'IPv4', internal: false }
+				],
+				docker0: [
+					{ address: '172.17.0.1', netmask: '255.255.0.0', family: 'IPv4', internal: false }
+				]
+			})
+		).toEqual(['203.0.113.9']);
+	});
+
+	it('skips a tunnel that carries one', () => {
+		expect(
+			publicAddresses({
+				tun0: [
 					{ address: '203.0.113.9', netmask: '255.255.255.0', family: 'IPv4', internal: false }
 				]
 			})

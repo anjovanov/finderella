@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-20
+
+**Setup: a server's public address in the terminal, clearer home-network notes** (no schema change).
+
+- On a rented server (VPS), the first start prints the server's public address as the one to open, with `localhost` below it. Before, it printed `localhost` and the server's private addresses, none of which open from your own computer.
+- The address is read from the server's own network cards, and no outside service is asked. On clouds that keep the public address off the machine (AWS, Google Cloud, Azure, Oracle) the terminal prints what it did before: type the instance's public IP and the port yourself.
+- On the setup page, the note beside the computer's IP address reads "works on every device on your network" instead of "works everywhere", which could be read as "from the internet".
+- The firewall note is no longer worded as a requirement. Other devices often connect right away (Windows asks once and remembers, and some systems have no firewall switched on), so both setup pages now say that you may need to allow the port if they can't.
+
 ## 2026-12-19
 
 **Home network or your own domain** (no schema change; new runtime dependency `multicast-dns`).

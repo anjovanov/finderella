@@ -1,10 +1,11 @@
 /**
  * The pre-boot setup's pure parts (server/setup/index.js is the server around
  * them): what configuration is missing, how the database URL and the `.env`
- * file are written, how a PostgreSQL failure is explained, and the setup code.
+ * file are written, how a PostgreSQL failure is explained, the setup code, and
+ * the addresses the terminal lists.
  */
 import { randomInt, timingSafeEqual } from 'node:crypto';
-import { isHomeAccess } from '../access.js';
+import { homeUrl, isHomeAccess, lanInterfaces, publicAddresses } from '../access.js';
 
 /**
  * What the hub can't start without. `ORIGIN` is the one exception: a hub on a
@@ -163,6 +164,38 @@ export function mergeEnvFile(existing, values) {
 	if (pending.size > 0 && out.length > 0 && out[out.length - 1] !== '') out.push('');
 	for (const [name, value] of pending) out.push(envLine(name, value));
 	return out.join('\n') + '\n';
+}
+
+/**
+ * Where the setup page can be opened, as the terminal lists it: the address
+ * most likely to be typed comes first.
+ *
+ * A machine that holds an internet address itself (a rented server, a VPS) is
+ * set up from a browser on another computer, so that address leads and its
+ * private ones (a provider's internal network) are left out. Anywhere else it
+ * is `localhost`, then this machine's addresses on the home network.
+ * @param {{ host: string, port: number | string, interfaces: import('../access.js').Interfaces }} input `host`: what the server listens on
+ * @returns {{ url: string, note: string }[]}
+ */
+export function setupUrls({ host, port, interfaces }) {
+	const at = (/** @type {string} */ hostname) =>
+		`${homeUrl(hostname.includes(':') ? `[${hostname}]` : hostname, port)}/`;
+	// Listening on one address only: that is the one that answers.
+	if (host !== '0.0.0.0' && host !== '::') return [{ url: at(host), note: '' }];
+	const internet = publicAddresses(interfaces);
+	if (internet.length > 0) {
+		return [
+			...internet.map((address) => ({ url: at(address), note: '' })),
+			{ url: at('localhost'), note: 'on this server itself' }
+		];
+	}
+	return [
+		{ url: at('localhost'), note: '' },
+		...lanInterfaces(interfaces).map((iface) => ({
+			url: at(iface.address),
+			note: 'from another computer'
+		}))
+	];
 }
 
 // No confusable characters (0/O, 1/I/L), like the pairing codes.

@@ -21,7 +21,7 @@
 	/** The one address the server is configured for; null on a home network or without one. */
 	const configuredOrigin = $derived(access.mode === 'fixed' ? access.origin : null);
 	const homeReachable = $derived(!!home && (home.nameUrl !== null || home.ipUrls.length > 0));
-	/** What this computer's firewall has to let in before another device gets through. */
+	/** What this computer's firewall, when it has one switched on, has to let in for other devices. */
 	const firewallPort = $derived(home ? homePort(home) : null);
 
 	type Status = 'checking' | 'ok' | 'warn' | 'fail';
@@ -86,8 +86,8 @@
 								systems can't look up a name they announce themselves.
 							</li>
 							<li>
-								Other devices on your network get through only once this computer's firewall allows
-								incoming connections on TCP port {firewallPort}.
+								If other devices on your network can't connect, you may need to allow incoming
+								connections on TCP port {firewallPort} in this computer's firewall.
 							</li>
 							<li>
 								Give this computer a fixed IP address in your router's settings, so the address

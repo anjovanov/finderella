@@ -7,7 +7,8 @@ import {
 	mergeEnvFile,
 	missingConfig,
 	nodeVersionOk,
-	normalizeOrigin
+	normalizeOrigin,
+	setupUrls
 } from './core.js';
 
 describe('missingConfig', () => {
@@ -166,6 +167,47 @@ describe('mergeEnvFile', () => {
 		return import('node:util').then(({ parseEnv }) => {
 			expect(parseEnv(mergeEnvFile('', values))).toEqual(values);
 		});
+	});
+});
+
+describe('setupUrls', () => {
+	const lo = [{ address: '127.0.0.1', netmask: '255.0.0.0', family: 'IPv4', internal: true }];
+	const home = {
+		lo,
+		wlan0: [{ address: '192.168.1.50', netmask: '255.255.255.0', family: 'IPv4', internal: false }]
+	};
+	const rented = {
+		lo,
+		eth0: [
+			{ address: '203.0.113.9', netmask: '255.255.240.0', family: 'IPv4', internal: false },
+			{ address: '10.19.0.5', netmask: '255.255.0.0', family: 'IPv4', internal: false }
+		]
+	};
+
+	it('is localhost, then the home-network addresses', () => {
+		expect(setupUrls({ host: '0.0.0.0', port: 9463, interfaces: home })).toEqual([
+			{ url: 'http://localhost:9463/', note: '' },
+			{ url: 'http://192.168.1.50:9463/', note: 'from another computer' }
+		]);
+		expect(setupUrls({ host: '::', port: 9463, interfaces: { lo } })).toEqual([
+			{ url: 'http://localhost:9463/', note: '' }
+		]);
+	});
+
+	it('leads with the public address of a rented server and leaves its private ones out', () => {
+		expect(setupUrls({ host: '0.0.0.0', port: 9463, interfaces: rented })).toEqual([
+			{ url: 'http://203.0.113.9:9463/', note: '' },
+			{ url: 'http://localhost:9463/', note: 'on this server itself' }
+		]);
+	});
+
+	it('is the one address the server listens on, when HOST names one', () => {
+		expect(setupUrls({ host: '127.0.0.1', port: 9463, interfaces: rented })).toEqual([
+			{ url: 'http://127.0.0.1:9463/', note: '' }
+		]);
+		expect(setupUrls({ host: '::1', port: 80, interfaces: rented })).toEqual([
+			{ url: 'http://[::1]/', note: '' }
+		]);
 	});
 });
 

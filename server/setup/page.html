@@ -541,9 +541,9 @@
 								look up a name they announce themselves.
 							</li>
 							<li>
-								<strong>On other devices</strong> on your network, either address works, but only
-								once this computer's firewall allows incoming connections on TCP port
-								<span id="firewall-port"></span>.
+								<strong>On other devices</strong> on your network, either address works. If they
+								can't connect, you may need to allow incoming connections on TCP port
+								<span id="firewall-port"></span> in this computer's firewall.
 							</li>
 							<li>
 								<strong>The name</strong> is easier to remember, but some devices can't open names
@@ -844,7 +844,10 @@
 				};
 				add(homeUrl(network.name + '.local'), 'the name, for other devices');
 				for (const address of network.addresses)
-					add(homeUrl(address), "this computer's IP address, works everywhere");
+					add(
+						homeUrl(address),
+						"this computer's IP address, works on every device on your network"
+					);
 				if (network.addresses.length === 0) {
 					setResult(
 						'name-result',

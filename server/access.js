@@ -116,6 +116,19 @@ export function isPrivateIpv4(address) {
 	);
 }
 
+/**
+ * An address that is routed on the internet: not a private one, and not in a
+ * range set aside for something else ("this network", multicast, reserved, and
+ * 198.18.0.0/15, which proxy tools hand out as made-up addresses).
+ * @param {string} address
+ */
+export function isPublicIpv4(address) {
+	const octets = ipv4Octets(address);
+	if (!octets || isPrivateIpv4(address)) return false;
+	const [a, b] = octets;
+	return a >= 1 && a <= 223 && !(a === 198 && (b === 18 || b === 19));
+}
+
 /** Name endings that only resolve inside a private network. */
 const HOME_SUFFIXES = ['.local', '.lan', '.home.arpa', '.internal', '.localhost'];
 
@@ -168,22 +181,49 @@ const VIRTUAL_INTERFACE =
 	/^(docker|br-|bridge|veth|virbr|vmnet|vboxnet|lxc|lxd|cni|flannel|podman|tailscale|zt|wg|tun|tap|utun|vethernet|vmware|virtualbox)/i;
 
 /**
- * This machine's network cards on the home network, in the system's order.
+ * The IPv4 addresses of this machine's real network cards, in the system's order.
  * @param {Interfaces} interfaces `os.networkInterfaces()`
  * @returns {LanInterface[]}
  */
-export function lanInterfaces(interfaces) {
+function cardAddresses(interfaces) {
 	/** @type {LanInterface[]} */
 	const found = [];
 	for (const [name, entries] of Object.entries(interfaces)) {
 		if (VIRTUAL_INTERFACE.test(name)) continue;
 		for (const entry of entries ?? []) {
 			const ipv4 = entry.family === 'IPv4' || entry.family === 4;
-			if (!ipv4 || entry.internal || !isLanIpv4(entry.address)) continue;
+			if (!ipv4 || entry.internal) continue;
 			found.push({ name, address: entry.address, netmask: entry.netmask });
 		}
 	}
 	return found;
+}
+
+/**
+ * This machine's network cards on the home network, in the system's order.
+ * @param {Interfaces} interfaces `os.networkInterfaces()`
+ * @returns {LanInterface[]}
+ */
+export function lanInterfaces(interfaces) {
+	return cardAddresses(interfaces).filter((iface) => isLanIpv4(iface.address));
+}
+
+/**
+ * The internet addresses this machine holds itself, in the system's order: what
+ * a rented server (VPS) has on its network card. Empty at home, where the
+ * public address belongs to the router, and on clouds that keep it off the
+ * machine (AWS, Google Cloud, Azure, Oracle): finding it there would take a
+ * request to an outside service.
+ *
+ * IPv4 only: at home every device has a global IPv6 address too, so one of
+ * those says nothing about being reachable.
+ * @param {Interfaces} interfaces `os.networkInterfaces()`
+ * @returns {string[]}
+ */
+export function publicAddresses(interfaces) {
+	return cardAddresses(interfaces)
+		.map((iface) => iface.address)
+		.filter(isPublicIpv4);
 }
 
 /**

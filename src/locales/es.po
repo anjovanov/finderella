@@ -6002,10 +6002,8 @@ msgstr ""
 msgid "On this computer, use the IP address or localhost. The name may not open here: some systems can't look up a name they announce themselves."
 msgstr ""
 
-#. 0: firewallPort
-#: src/lib/components/setup/step-checks.svelte
-msgid "Other devices on your network get through only once this computer's firewall allows incoming connections on TCP port {0}."
-msgstr ""
+#~ msgid "Other devices on your network get through only once this computer's firewall allows incoming connections on TCP port {0}."
+#~ msgstr ""
 
 #: src/lib/components/setup/home-addresses.svelte
 msgid "The name, for other devices on your network."
@@ -6026,4 +6024,9 @@ msgstr ""
 #. 0: homePort(home)
 #: src/lib/components/setup/step-done.svelte
 msgid "If another device can't open them, allow incoming connections on TCP port {0} in this computer's firewall."
+msgstr ""
+
+#. 0: firewallPort
+#: src/lib/components/setup/step-checks.svelte
+msgid "If other devices on your network can't connect, you may need to allow incoming connections on TCP port {0} in this computer's firewall."
 msgstr ""

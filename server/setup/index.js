@@ -23,7 +23,6 @@ import { dirname } from 'node:path';
 import {
 	accessConfig,
 	DEFAULT_LOCAL_NAME,
-	homeUrl,
 	isHomeHost,
 	lanInterfaces,
 	normalizeLocalName
@@ -39,7 +38,8 @@ import {
 	mergeEnvFile,
 	missingConfig,
 	nodeVersionOk,
-	normalizeOrigin
+	normalizeOrigin,
+	setupUrls
 } from './core.js';
 import { inspectDatabase } from './database.js';
 
@@ -405,19 +405,16 @@ export function runSetup({ port, host, envFile }) {
 
 		server.once('error', reject);
 		server.listen(port, host, () => {
-			const everywhere = host === '0.0.0.0' || host === '::';
-			const shown = everywhere ? 'localhost' : host;
-			// From another computer: the addresses this machine has on the home network.
-			const others = everywhere
-				? lanInterfaces(networkInterfaces()).map((iface) => `${homeUrl(iface.address, port)}/`)
-				: [];
+			const urls = setupUrls({ host, port, interfaces: networkInterfaces() });
 			console.log(
 				[
 					'',
 					'  Finderella is not set up yet.',
 					'',
-					`  Open   http://${shown}:${port}/`,
-					...others.map((url) => `         ${url}   (from another computer)`),
+					...urls.map(
+						({ url, note }, i) =>
+							`${i === 0 ? '  Open   ' : '         '}${url}${note ? `   (${note})` : ''}`
+					),
 					`  Code   ${code}`,
 					'',
 					'  The page checks PostgreSQL, writes the configuration and starts the server.',
