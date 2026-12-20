@@ -2,6 +2,16 @@
 
 ## 2026-12-20
 
+**Setup: what a domain needs, and a check that it leads to the server** (no schema change).
+
+- Choosing **Internet, my own domain** on the setup page now lists what has to be in place first: an `A` record for the domain that points at the server's public IP address (shown when the server holds it itself, as a rented server does), a reverse proxy that forwards the domain to the server's port with WebSocket upgrades, and a TLS certificate on that proxy. A short Caddy example is filled in with the typed domain and the port.
+- A **Check address** button beside **Finish setup** looks at the three: the DNS record (and whether it points at this server), the certificate, and whether a request through the domain arrives at this server. Each line says what to fix, and **Finish setup** stays off until the check passes.
+- The address counts as working when the server or the browser in front of you reaches the server through it. Two views, because behind some home routers a server can't open its own public address, and because a server's connection to itself passes no firewall: when only the server got through, the page says that ports 80 and 443 may still have to be opened.
+- After **Finish setup** the wizard opens at the domain when your browser could open it. Before, it opened at the address the setup page was on, and its first step then asked you to switch.
+- **The address must now be `https://` and a domain name.** `http://` addresses and bare IP addresses are refused on this page, and a server opened by its IP address no longer has `http://<ip>:9463` filled in. A name typed without `https://` gets it. To run at another kind of address, write `ORIGIN` into `.env` before the first start: the page then skips the question.
+- WebSocket forwarding is not part of this check: the wizard's first step tests it right after, on the real paths.
+- Not covered: tried against a local TLS proxy only, not with a real domain on a rented server.
+
 **Setup: a server's public address in the terminal, clearer home-network notes** (no schema change).
 
 - On a rented server (VPS), the first start prints the server's public address as the one to open, with `localhost` below it. Before, it printed `localhost` and the server's private addresses, none of which open from your own computer.

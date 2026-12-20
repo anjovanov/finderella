@@ -25,20 +25,23 @@ import {
 	DEFAULT_LOCAL_NAME,
 	isHomeHost,
 	lanInterfaces,
-	normalizeLocalName
+	normalizeLocalName,
+	publicAddresses
 } from '../access.js';
 import { announceLocalName, freeLocalName, localNameTaken } from '../mdns.js';
 import { runMigrations } from '../migrate.js';
+import { checkAddress } from './address.js';
 import {
 	buildDatabaseUrl,
 	createCodeGuard,
 	explainDatabaseError,
+	forwardTarget,
 	generateSetupCode,
 	MIN_NODE_MAJOR,
 	mergeEnvFile,
 	missingConfig,
 	nodeVersionOk,
-	normalizeOrigin,
+	parseSiteAddress,
 	setupUrls
 } from './core.js';
 import { inspectDatabase } from './database.js';
@@ -125,8 +128,11 @@ export function runSetup({ port, host, envFile }) {
 	const presetDatabase = !missingConfig(process.env).includes('DATABASE_URL');
 	// How the server is reached is already decided: an ORIGIN, or FINDERELLA_ACCESS=home.
 	const presetOrigin = !missingConfig(process.env).includes('ORIGIN');
-	// Tells the page that the server answering at the `.local` name is this one.
+	// Tells the page that the server answering at the `.local` name, or at the
+	// domain it is about to be tied to, is this one.
 	const boot = randomBytes(12).toString('hex');
+	// Where a reverse proxy on this machine has to send requests.
+	const forward = forwardTarget({ host, port });
 
 	/**
 	 * The `.local` name on offer, announced while the page is open so the browser
@@ -170,11 +176,11 @@ export function runSetup({ port, host, envFile }) {
 			}
 			return { FINDERELLA_ACCESS: 'home', FINDERELLA_LOCAL_NAME: name };
 		}
-		const origin = normalizeOrigin(text(body.origin));
-		if (!origin) {
-			throw new Refusal(400, 'The address must look like https://stream.example.com.', 'origin');
-		}
-		return { ORIGIN: origin };
+		// Whether the address leads here is the page's check (`/__setup/address`, and the
+		// browser's own try): what the browser found can't be verified from here.
+		const site = parseSiteAddress(text(body.origin));
+		if (!site.ok) throw new Refusal(400, site.message, 'origin');
+		return { ORIGIN: site.origin };
 	}
 
 	/**
@@ -258,8 +264,9 @@ export function runSetup({ port, host, envFile }) {
 
 			if (req.method === 'GET' || req.method === 'HEAD') {
 				// The page polls this after "Finish" to learn when the hub has taken over, and
-				// reads it at the `.local` name (another origin, hence the header) to see
-				// whether this browser can open that name. Inert: it says nothing but "setup".
+				// reads it at the `.local` name or at the typed domain (another origin, hence
+				// the header) to see whether this browser can open it; the address check asks
+				// for it through the domain. Inert: it says nothing but "setup".
 				if (path === '/__setup/status') {
 					res.setHeader('access-control-allow-origin', '*');
 					return sendJson(res, 200, { setup: true, boot });
@@ -306,6 +313,9 @@ export function runSetup({ port, host, envFile }) {
 								boot,
 								name: await localName(),
 								addresses: lanInterfaces(networkInterfaces()).map((iface) => iface.address),
+								// What a domain's A record points at, when this machine holds it itself.
+								public: publicAddresses(networkInterfaces()),
+								forward,
 								// Opened at a home-network address: that is most likely how it will be used.
 								suggested: isHomeHost(req.headers.host) ? 'home' : 'internet'
 							}
@@ -335,6 +345,24 @@ export function runSetup({ port, host, envFile }) {
 
 			if (path === '/__setup/database') {
 				return sendJson(res, 200, await inspect(databaseFrom(body)));
+			}
+
+			// A typed domain: its DNS record, its certificate, and whether it leads here.
+			if (path === '/__setup/address') {
+				if (presetOrigin) throw new Refusal(409, 'The address is already configured.');
+				const site = parseSiteAddress(text(body.origin));
+				if (!site.ok) {
+					return sendJson(res, 200, {
+						ok: false,
+						error: { code: 'origin', message: site.message }
+					});
+				}
+				const found = await checkAddress(site, {
+					boot,
+					forward,
+					publicAddresses: publicAddresses(networkInterfaces())
+				});
+				return sendJson(res, 200, { ok: true, origin: site.origin, ...found });
 			}
 
 			if (path === '/__setup/finish') {

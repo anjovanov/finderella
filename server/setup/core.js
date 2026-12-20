@@ -1,11 +1,12 @@
 /**
  * The pre-boot setup's pure parts (server/setup/index.js is the server around
  * them): what configuration is missing, how the database URL and the `.env`
- * file are written, how a PostgreSQL failure is explained, the setup code, and
- * the addresses the terminal lists.
+ * file are written, how a PostgreSQL failure is explained, what a site address
+ * may be and what its check found (server/setup/address.js does the looking),
+ * the setup code, and the addresses the terminal lists.
  */
 import { randomInt, timingSafeEqual } from 'node:crypto';
-import { homeUrl, isHomeAccess, lanInterfaces, publicAddresses } from '../access.js';
+import { homeUrl, isHomeAccess, isPrivateIpv4, lanInterfaces, publicAddresses } from '../access.js';
 
 /**
  * What the hub can't start without. `ORIGIN` is the one exception: a hub on a
@@ -54,19 +55,247 @@ export function buildDatabaseUrl(parts) {
 	return `postgres://${auth}@${hostPart}:${port}/${encodeURIComponent(parts.database)}`;
 }
 
+/** An IPv4 address, or an IPv6 one in the brackets `URL` keeps around it. */
+const IP_HOSTNAME = /^(\d{1,3}\.){3}\d{1,3}$|^\[.*\]$/;
+
 /**
- * The site address as the hub stores it: scheme + host (+ port), nothing after.
+ * The address of a hub reached over the internet, as typed: a domain name over
+ * HTTPS. Sign-in only works at this one address, a certificate is issued for a
+ * name, and over plain HTTP passwords would cross the internet unprotected. A
+ * name typed without a scheme means `https://`.
  * @param {string} input
- * @returns {string | null} null when it isn't an http(s) address
+ * @returns {{ ok: true, origin: string, hostname: string, port: number } | { ok: false, message: string }}
+ *   `origin`: what the hub stores, scheme + host (+ port) and nothing after
  */
-export function normalizeOrigin(input) {
+export function parseSiteAddress(input) {
+	const typed = input.trim();
+	const example = 'such as https://stream.example.com';
+	/** @type {URL} */
+	let url;
 	try {
-		const url = new URL(input.trim());
-		if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
-		return url.origin;
+		url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`);
 	} catch {
-		return null;
+		return { ok: false, message: `The address must be a domain name, ${example}.` };
 	}
+	if (url.protocol !== 'https:') {
+		return {
+			ok: false,
+			message: `The address must start with https://, ${example}. Over plain HTTP, passwords would cross the internet unprotected.`
+		};
+	}
+	if (IP_HOSTNAME.test(url.hostname)) {
+		return {
+			ok: false,
+			message: `The address must be a domain name, ${example}, not an IP address: a certificate is issued for a name.`
+		};
+	}
+	return { ok: true, origin: url.origin, hostname: url.hostname, port: Number(url.port) || 443 };
+}
+
+/**
+ * Where a reverse proxy on this machine sends requests: the setup page says it,
+ * and so does a failed address check.
+ * @param {{ host: string, port: number | string }} listen what the server listens on
+ */
+export function forwardTarget({ host, port }) {
+	const everyAddress = host === '0.0.0.0' || host === '::';
+	return homeUrl(everyAddress ? '127.0.0.1' : host.includes(':') ? `[${host}]` : host, port);
+}
+
+/**
+ * One line of the address check. `warn` is worth reading but doesn't fail it;
+ * `skipped` wasn't looked at, because an earlier line failed.
+ * @typedef {{ status: 'ok' | 'warn' | 'bad' | 'skipped', code: string, message: string }} CheckStep
+ */
+
+/** @type {CheckStep} */
+export const STEP_SKIPPED = { status: 'skipped', code: 'skipped', message: 'Not checked.' };
+
+/**
+ * What the name's DNS records say. Only a name without a record fails. One that
+ * points somewhere else may still lead here (a CDN such as Cloudflare in front,
+ * a proxy on another machine, a cloud that keeps the public address off the
+ * machine), and the request through the name is what finds that out.
+ * @param {{ hostname: string, addresses: { address: string, family: number }[], publicAddresses: string[] }} input
+ *   `addresses`: what the name resolves to. `publicAddresses`: the internet addresses this machine holds itself.
+ * @returns {CheckStep}
+ */
+export function describeDns({ hostname, addresses, publicAddresses: own }) {
+	const here = own.join(' or ');
+	if (addresses.length === 0) {
+		return {
+			status: 'bad',
+			code: 'no-record',
+			message: `No DNS record was found for ${hostname}. Add an A record that points at ${here || "this server's public IP address"}. A new record can take a few minutes to show up.`
+		};
+	}
+	const match = addresses.find((entry) => own.includes(entry.address));
+	if (match) {
+		return {
+			status: 'ok',
+			code: 'here',
+			message: `${hostname} points at this server (${match.address}).`
+		};
+	}
+	const shown = addresses
+		.slice(0, 4)
+		.map((entry) => entry.address)
+		.join(', ');
+	const ipv4 = addresses.filter((entry) => entry.family === 4).map((entry) => entry.address);
+	if (ipv4.length === 0) {
+		return {
+			status: 'warn',
+			code: 'ipv6-only',
+			message: `${hostname} only has an IPv6 record (${shown}). Devices on a network without IPv6 can't reach it: add an A record too.`
+		};
+	}
+	if (ipv4.every(isPrivateIpv4)) {
+		return {
+			status: 'warn',
+			code: 'private',
+			message: `${hostname} points at ${shown}, a private address: the name only opens inside that network.`
+		};
+	}
+	if (own.length > 0) {
+		return {
+			status: 'warn',
+			code: 'elsewhere',
+			message: `${hostname} points at ${shown}, and this server's address is ${here}. That is right only when something else sits in front of this server, such as Cloudflare or a proxy on another machine.`
+		};
+	}
+	return { status: 'ok', code: 'resolved', message: `${hostname} points at ${shown}.` };
+}
+
+/**
+ * Why no HTTPS connection to the name could be made, in terms of what to fix.
+ * @param {unknown} err
+ * @param {{ hostname: string, port: number }} target
+ * @returns {CheckStep}
+ */
+export function explainTlsError(err, target) {
+	const error = /** @type {{ code?: string, message?: string, errors?: { code?: string }[] }} */ (
+		err ?? {}
+	);
+	// A name with several addresses fails with an AggregateError of the attempts.
+	const code = error.code ?? error.errors?.find((inner) => inner.code)?.code ?? '';
+	const where = `port ${target.port} of ${target.hostname}`;
+	/** @param {string} name @param {string} message @returns {CheckStep} */
+	const bad = (name, message) => ({ status: 'bad', code: name, message });
+	switch (code) {
+		case 'ECONNREFUSED':
+			return bad(
+				'refused',
+				`Nothing answers on ${where}. The reverse proxy isn't running, or it doesn't listen for HTTPS there.`
+			);
+		case 'ETIMEDOUT':
+		case 'EHOSTUNREACH':
+		case 'ENETUNREACH':
+			return bad(
+				'timeout',
+				`No answer from ${where}. A firewall may be closing the port, or the DNS record points at the wrong machine.`
+			);
+		case 'CERT_HAS_EXPIRED':
+			return bad(
+				'expired',
+				`The certificate for ${target.hostname} has expired. Renew it on the reverse proxy.`
+			);
+		case 'CERT_NOT_YET_VALID':
+			return bad(
+				'not-yet-valid',
+				`The certificate for ${target.hostname} isn't valid yet. Check the date and time on this server.`
+			);
+		case 'DEPTH_ZERO_SELF_SIGNED_CERT':
+		case 'SELF_SIGNED_CERT_IN_CHAIN':
+			return bad(
+				'self-signed',
+				"The certificate is self-signed, so browsers and devices won't trust it. Get one from a certificate authority, such as Let's Encrypt."
+			);
+		case 'ERR_TLS_CERT_ALTNAME_INVALID':
+			return bad(
+				'wrong-name',
+				`The certificate there was issued for another name, not for ${target.hostname}.`
+			);
+		case 'UNABLE_TO_VERIFY_LEAF_SIGNATURE':
+		case 'UNABLE_TO_GET_ISSUER_CERT':
+		case 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY':
+		case 'CERT_UNTRUSTED':
+			return bad(
+				'untrusted',
+				"The certificate can't be traced to a trusted authority. The reverse proxy may not be sending the full chain."
+			);
+		default:
+			// A handshake that was refused or answered with something that isn't TLS.
+			if (code === 'EPROTO' || code === 'ECONNRESET' || code.startsWith('ERR_SSL_')) {
+				return bad(
+					'handshake',
+					`Something answers on ${where}, but no secure connection could be made. The reverse proxy has no certificate for this name yet, or TLS isn't switched on for it.`
+				);
+			}
+			return bad('other', `The HTTPS connection failed: ${error.message || String(err)}`);
+	}
+}
+
+/**
+ * Whether the answer that came back through the name is this setup server's own
+ * (`/__setup/status` with this run's `boot` id), and if not, what answered.
+ * @param {{ status: number, body: string, location: string }} answer
+ * @param {{ boot: string, origin: string, hostname: string, forward: string }} context
+ *   `forward`: where the proxy has to send requests (`forwardTarget`)
+ * @returns {CheckStep}
+ */
+export function judgeProxyAnswer(answer, { boot, origin, hostname, forward }) {
+	const { status } = answer;
+	if (status >= 200 && status < 300) {
+		/** @type {unknown} */
+		let body = null;
+		try {
+			body = JSON.parse(answer.body);
+		} catch {
+			// not this server's answer
+		}
+		const found = /** @type {{ setup?: unknown, boot?: unknown } | null} */ (
+			body && typeof body === 'object' ? body : null
+		);
+		if (found?.setup === true) {
+			return found.boot === boot
+				? {
+						status: 'ok',
+						code: 'forwarded',
+						message: `Requests for ${hostname} arrive at this server.`
+					}
+				: {
+						status: 'bad',
+						code: 'other-setup',
+						message: `Another server that is waiting to be set up answers at ${hostname}, not this one. The reverse proxy has to forward to ${forward}.`
+					};
+		}
+	}
+	if (status >= 300 && status < 400) {
+		let target = 'another address';
+		try {
+			const url = new URL(answer.location, origin);
+			target = `${url.origin}${url.pathname}`.slice(0, 120);
+		} catch {
+			// no usable Location header
+		}
+		return {
+			status: 'bad',
+			code: 'redirect',
+			message: `${hostname} redirects to ${target} instead of forwarding to this server. If that is the address people should use, enter it above.`
+		};
+	}
+	if (status === 502 || status === 503 || status === 504) {
+		return {
+			status: 'bad',
+			code: 'bad-gateway',
+			message: `The reverse proxy answers, but it can't reach this server (HTTP ${status}). It has to forward to ${forward}.`
+		};
+	}
+	return {
+		status: 'bad',
+		code: 'other-site',
+		message: `Something else answers at ${hostname} (HTTP ${status}). The reverse proxy doesn't forward this name to ${forward} yet.`
+	};
 }
 
 /**

@@ -2,12 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
 	buildDatabaseUrl,
 	createCodeGuard,
+	describeDns,
 	explainDatabaseError,
+	explainTlsError,
+	forwardTarget,
 	generateSetupCode,
+	judgeProxyAnswer,
 	mergeEnvFile,
 	missingConfig,
 	nodeVersionOk,
-	normalizeOrigin,
+	parseSiteAddress,
 	setupUrls
 } from './core.js';
 
@@ -77,18 +81,204 @@ describe('buildDatabaseUrl', () => {
 	});
 });
 
-describe('normalizeOrigin', () => {
+describe('parseSiteAddress', () => {
 	it('keeps scheme, host and port only', () => {
-		expect(normalizeOrigin(' https://stream.example.com/setup?x=1 ')).toBe(
-			'https://stream.example.com'
-		);
-		expect(normalizeOrigin('http://192.168.1.10:3000/')).toBe('http://192.168.1.10:3000');
+		expect(parseSiteAddress(' https://Stream.Example.com/setup?x=1 ')).toEqual({
+			ok: true,
+			origin: 'https://stream.example.com',
+			hostname: 'stream.example.com',
+			port: 443
+		});
+		expect(parseSiteAddress('https://user:pw@stream.example.com:8443/')).toEqual({
+			ok: true,
+			origin: 'https://stream.example.com:8443',
+			hostname: 'stream.example.com',
+			port: 8443
+		});
 	});
 
-	it('refuses anything that is not an http address', () => {
-		expect(normalizeOrigin('stream.example.com')).toBeNull();
-		expect(normalizeOrigin('ftp://example.com')).toBeNull();
-		expect(normalizeOrigin('')).toBeNull();
+	it('reads a name without a scheme as https', () => {
+		expect(parseSiteAddress('stream.example.com')).toMatchObject({
+			origin: 'https://stream.example.com'
+		});
+		expect(parseSiteAddress('stream.example.com:8443')).toMatchObject({
+			origin: 'https://stream.example.com:8443',
+			port: 8443
+		});
+	});
+
+	it('refuses plain HTTP and other schemes', () => {
+		for (const typed of ['http://stream.example.com', 'ftp://example.com']) {
+			expect(parseSiteAddress(typed)).toEqual({
+				ok: false,
+				message: expect.stringContaining('must start with https://')
+			});
+		}
+	});
+
+	it('refuses an IP address, however it is written', () => {
+		for (const typed of [
+			'https://203.0.113.9',
+			'203.0.113.9:9463',
+			'https://[::1]',
+			'3405803785'
+		]) {
+			expect(parseSiteAddress(typed)).toEqual({
+				ok: false,
+				message: expect.stringContaining('not an IP address')
+			});
+		}
+	});
+
+	it('refuses what is no address at all', () => {
+		expect(parseSiteAddress('').ok).toBe(false);
+		expect(parseSiteAddress('my server').ok).toBe(false);
+	});
+});
+
+describe('forwardTarget', () => {
+	it('is loopback for a server that listens on every address', () => {
+		expect(forwardTarget({ host: '0.0.0.0', port: 9463 })).toBe('http://127.0.0.1:9463');
+		expect(forwardTarget({ host: '::', port: 9463 })).toBe('http://127.0.0.1:9463');
+	});
+
+	it('is the one address it listens on otherwise', () => {
+		expect(forwardTarget({ host: '10.0.0.5', port: 9463 })).toBe('http://10.0.0.5:9463');
+		expect(forwardTarget({ host: '::1', port: 80 })).toBe('http://[::1]');
+	});
+});
+
+describe('describeDns', () => {
+	const hostname = 'stream.example.com';
+	const v4 = (/** @type {string} */ address) => ({ address, family: 4 });
+
+	it('fails only without a record, and names the address to point it at', () => {
+		expect(
+			describeDns({ hostname, addresses: [], publicAddresses: ['203.0.113.9'] })
+		).toMatchObject({
+			status: 'bad',
+			code: 'no-record',
+			message: expect.stringContaining('points at 203.0.113.9.')
+		});
+		expect(describeDns({ hostname, addresses: [], publicAddresses: [] }).message).toContain(
+			"this server's public IP address"
+		);
+	});
+
+	it('recognises a record that points at this machine', () => {
+		expect(
+			describeDns({
+				hostname,
+				addresses: [{ address: '2001:db8::1', family: 6 }, v4('203.0.113.9')],
+				publicAddresses: ['203.0.113.9']
+			})
+		).toMatchObject({ status: 'ok', code: 'here' });
+	});
+
+	it('only remarks on a record that points elsewhere', () => {
+		expect(
+			describeDns({
+				hostname,
+				addresses: [v4('104.21.5.7')],
+				publicAddresses: ['203.0.113.9']
+			})
+		).toMatchObject({ status: 'warn', code: 'elsewhere' });
+	});
+
+	it('has nothing to compare with when the machine holds no public address', () => {
+		expect(
+			describeDns({ hostname, addresses: [v4('198.51.100.4')], publicAddresses: [] })
+		).toMatchObject({ status: 'ok', code: 'resolved' });
+	});
+
+	it('remarks on a private address and on a name without an A record', () => {
+		expect(
+			describeDns({ hostname, addresses: [v4('192.168.1.5')], publicAddresses: [] })
+		).toMatchObject({ status: 'warn', code: 'private' });
+		expect(
+			describeDns({
+				hostname,
+				addresses: [{ address: '2001:db8::1', family: 6 }],
+				publicAddresses: ['203.0.113.9']
+			})
+		).toMatchObject({ status: 'warn', code: 'ipv6-only' });
+	});
+});
+
+describe('explainTlsError', () => {
+	const target = { hostname: 'stream.example.com', port: 443 };
+	const code = (/** @type {unknown} */ err) => explainTlsError(err, target).code;
+
+	it('names the usual failures', () => {
+		expect(code({ code: 'ECONNREFUSED' })).toBe('refused');
+		expect(code({ code: 'ETIMEDOUT' })).toBe('timeout');
+		expect(code({ code: 'CERT_HAS_EXPIRED' })).toBe('expired');
+		expect(code({ code: 'DEPTH_ZERO_SELF_SIGNED_CERT' })).toBe('self-signed');
+		expect(code({ code: 'ERR_TLS_CERT_ALTNAME_INVALID' })).toBe('wrong-name');
+		expect(code({ code: 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' })).toBe('untrusted');
+		expect(code({ code: 'ERR_SSL_WRONG_VERSION_NUMBER' })).toBe('handshake');
+		expect(code({ code: 'EPROTO' })).toBe('handshake');
+	});
+
+	it('reads the code out of an AggregateError, and always fails the step', () => {
+		expect(explainTlsError({ errors: [{ code: 'ECONNREFUSED' }] }, target)).toMatchObject({
+			status: 'bad',
+			code: 'refused',
+			message: expect.stringContaining('port 443 of stream.example.com')
+		});
+	});
+
+	it('passes anything else through', () => {
+		expect(explainTlsError(new Error('something odd'), target)).toEqual({
+			status: 'bad',
+			code: 'other',
+			message: 'The HTTPS connection failed: something odd'
+		});
+	});
+});
+
+describe('judgeProxyAnswer', () => {
+	const context = {
+		boot: 'abc123',
+		origin: 'https://stream.example.com',
+		hostname: 'stream.example.com',
+		forward: 'http://127.0.0.1:9463'
+	};
+	const answer = (/** @type {number} */ status, body = '', location = '') => ({
+		status,
+		body,
+		location
+	});
+
+	it('passes only for this run of the setup server', () => {
+		expect(
+			judgeProxyAnswer(answer(200, JSON.stringify({ setup: true, boot: 'abc123' })), context)
+		).toMatchObject({ status: 'ok', code: 'forwarded' });
+		expect(
+			judgeProxyAnswer(answer(200, JSON.stringify({ setup: true, boot: 'other' })), context)
+		).toMatchObject({ status: 'bad', code: 'other-setup' });
+	});
+
+	it('tells another site from a proxy that cannot reach this server', () => {
+		expect(judgeProxyAnswer(answer(200, '<!doctype html>'), context).code).toBe('other-site');
+		expect(judgeProxyAnswer(answer(200, 'null'), context).code).toBe('other-site');
+		expect(judgeProxyAnswer(answer(404), context).code).toBe('other-site');
+		expect(judgeProxyAnswer(answer(502), context)).toMatchObject({
+			code: 'bad-gateway',
+			message: expect.stringContaining('http://127.0.0.1:9463')
+		});
+	});
+
+	it('says where a redirect leads, without its query', () => {
+		expect(
+			judgeProxyAnswer(answer(301, '', 'https://www.example.com/__setup/status?x=1'), context)
+		).toMatchObject({
+			code: 'redirect',
+			message: expect.stringContaining('redirects to https://www.example.com/__setup/status ')
+		});
+		expect(judgeProxyAnswer(answer(302, '', '/login'), context).message).toContain(
+			'https://stream.example.com/login'
+		);
 	});
 });
 

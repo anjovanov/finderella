@@ -95,7 +95,8 @@ The setup page also asks how people will reach the server:
     they use the IP address, so give the computer a fixed one in your router.
 - **Internet, your own domain.** One address, such as `https://stream.example.com`
   (`ORIGIN` in `.env`), behind a reverse proxy as described below. Sign-in only works at
-  that address.
+  that address. Have the domain's DNS record, the proxy and its certificate in place
+  first: the setup page checks all three before it finishes.
 
 **From source:**
 
