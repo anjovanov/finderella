@@ -24,8 +24,11 @@ import {
 	accessConfig,
 	DEFAULT_LOCAL_NAME,
 	isHomeHost,
+	isLocalPeer,
+	isPublicIpv4,
 	lanInterfaces,
 	normalizeLocalName,
+	parseHost,
 	publicAddresses
 } from '../access.js';
 import { announceLocalName, freeLocalName, localNameTaken } from '../mdns.js';
@@ -34,20 +37,24 @@ import { checkAddress } from './address.js';
 import {
 	buildDatabaseUrl,
 	createCodeGuard,
+	createRateLimit,
 	explainDatabaseError,
 	forwardTarget,
 	generateSetupCode,
+	isClearInternet,
 	MIN_NODE_MAJOR,
 	mergeEnvFile,
 	missingConfig,
 	nodeVersionOk,
 	parseSiteAddress,
-	setupUrls
+	setupBanner
 } from './core.js';
 import { inspectDatabase } from './database.js';
 
 const MAX_BODY_BYTES = 16 * 1024;
-const PAGE = readFileSync(new URL('./page.html', import.meta.url));
+const PAGE = readFileSync(new URL('./page.html', import.meta.url), 'utf8');
+/** Where each answer's view of the connection goes into the page. */
+const CONNECTION_MARK = '<!--connection-->';
 
 /** Thrown to answer a request with a status and a message. */
 class Refusal extends Error {
@@ -92,15 +99,30 @@ async function readJson(req) {
 	}
 }
 
-/** A page on another site must not be able to drive this one through the visitor's browser. */
-function sameOrigin(/** @type {http.IncomingMessage} */ req) {
+/**
+ * A page on another site must not be able to drive this one through the visitor's
+ * browser. Throws the Refusal that says so.
+ */
+function requireSameOrigin(/** @type {http.IncomingMessage} */ req) {
 	const origin = req.headers.origin;
-	if (!origin) return true; // not a browser
+	if (!origin) return; // not a browser
+	let asked = '';
 	try {
-		return new URL(origin).host === req.headers.host;
+		asked = new URL(origin).host;
 	} catch {
-		return false;
+		// refused below
 	}
+	if (asked && asked === req.headers.host) return;
+	// A reverse proxy that names this server instead of the site in `Host` (nginx's
+	// default) looks the same as another site. Say what to change, not "cross-site".
+	if (asked && isLocalPeer(req.socket.remoteAddress) && isHomeHost(req.headers.host)) {
+		throw new Refusal(
+			403,
+			`The reverse proxy in front of this server doesn't pass the site's address on: it asked for ${req.headers.host}, not ${asked}. It has to send the original Host header (nginx: proxy_set_header Host $host;).`,
+			'proxy-host'
+		);
+	}
+	throw new Refusal(403, 'Cross-site request refused.');
 }
 
 /** @param {unknown} value */
@@ -133,6 +155,28 @@ export function runSetup({ port, host, envFile }) {
 	const boot = randomBytes(12).toString('hex');
 	// Where a reverse proxy on this machine has to send requests.
 	const forward = forwardTarget({ host, port });
+	// The domain check a visitor without the code may ask for (see address.js).
+	const openChecks = createRateLimit({ max: 12, windowMs: 60_000 });
+
+	/**
+	 * How this request got here, for the page: whether it crossed the internet
+	 * unencrypted (then the page shows instructions, not the form), and the `Host`
+	 * it asked for, which the page compares with its own address to notice a proxy.
+	 * @param {http.IncomingMessage} req
+	 */
+	function connectionOf(req) {
+		return {
+			clear: isClearInternet({
+				peer: req.socket.remoteAddress,
+				host: req.headers.host,
+				forwardedProto: req.headers['x-forwarded-proto']
+			}),
+			home: isHomeHost(req.headers.host),
+			host: req.headers.host ?? '',
+			forward,
+			boot
+		};
+	}
 
 	/**
 	 * The `.local` name on offer, announced while the page is open so the browser
@@ -275,18 +319,64 @@ export function runSetup({ port, host, envFile }) {
 					res.writeHead(302, { location: '/', 'cache-control': 'no-store' });
 					return res.end();
 				}
+				// `<` escaped: the Host header is the visitor's own text, and this is a script.
+				const connection = JSON.stringify(connectionOf(req)).replace(/</g, '\\u003c');
+				const page = Buffer.from(
+					PAGE.replace(
+						CONNECTION_MARK,
+						() => `<script>window.__connection = ${connection};</script>`
+					)
+				);
 				res.writeHead(200, {
 					'content-type': 'text/html; charset=utf-8',
-					'content-length': PAGE.length,
+					'content-length': page.length,
 					'cache-control': 'no-store',
 					'x-frame-options': 'DENY',
 					'referrer-policy': 'no-referrer'
 				});
-				return res.end(req.method === 'HEAD' ? undefined : PAGE);
+				return res.end(req.method === 'HEAD' ? undefined : page);
 			}
 
 			if (req.method !== 'POST') throw new Refusal(405, 'Method not allowed.');
-			if (!sameOrigin(req)) throw new Refusal(403, 'Cross-site request refused.');
+			requireSameOrigin(req);
+
+			// The one request that needs no code: the instructions page checks a domain
+			// before anything secret is typed. Only verdicts come back, and the server
+			// connects to nothing but itself (address.js).
+			if (path === '/__setup/domain') {
+				if (!openChecks.allow()) {
+					throw new Refusal(429, 'Too many checks. Wait a minute, then check again.');
+				}
+				const site = parseSiteAddress(text((await readJson(req)).origin));
+				if (!site.ok) {
+					return sendJson(res, 200, {
+						ok: false,
+						error: { code: 'origin', message: site.message }
+					});
+				}
+				const own = publicAddresses(networkInterfaces());
+				// The address this visitor came to leads here, whoever holds it (a cloud may
+				// keep it off the machine): good enough to word the DNS line with, never to
+				// connect to, since it is the visitor's own text.
+				const asked = parseHost(req.headers.host)?.hostname ?? '';
+				const found = await checkAddress(site, {
+					boot,
+					forward,
+					publicAddresses: isPublicIpv4(asked) ? [asked] : [],
+					selfOnly: own
+				});
+				return sendJson(res, 200, { ok: true, origin: site.origin, ...found });
+			}
+
+			// Checked before the code: a setup request that crossed the internet in the
+			// clear has already shown it to everyone on the way.
+			if (connectionOf(req).clear) {
+				throw new Refusal(
+					403,
+					'Setup only runs over an encrypted connection. Open this page at your domain, over HTTPS.',
+					'clear'
+				);
+			}
 			const verdict = guard.check(req.headers['x-setup-code']);
 			if (verdict === 'locked') {
 				throw new Refusal(429, 'Too many wrong codes. Wait a minute, then try again.');
@@ -315,9 +405,12 @@ export function runSetup({ port, host, envFile }) {
 								addresses: lanInterfaces(networkInterfaces()).map((iface) => iface.address),
 								// What a domain's A record points at, when this machine holds it itself.
 								public: publicAddresses(networkInterfaces()),
-								forward,
-								// Opened at a home-network address: that is most likely how it will be used.
-								suggested: isHomeHost(req.headers.host) ? 'home' : 'internet'
+								// Opened at a home-network address: that is most likely how it will be used,
+								// unless the machine is on the internet itself (reached through a tunnel).
+								suggested:
+									isHomeHost(req.headers.host) && publicAddresses(networkInterfaces()).length === 0
+										? 'home'
+										: 'internet'
 							}
 				});
 			}
@@ -433,22 +526,7 @@ export function runSetup({ port, host, envFile }) {
 
 		server.once('error', reject);
 		server.listen(port, host, () => {
-			const urls = setupUrls({ host, port, interfaces: networkInterfaces() });
-			console.log(
-				[
-					'',
-					'  Finderella is not set up yet.',
-					'',
-					...urls.map(
-						({ url, note }, i) =>
-							`${i === 0 ? '  Open   ' : '         '}${url}${note ? `   (${note})` : ''}`
-					),
-					`  Code   ${code}`,
-					'',
-					'  The page checks PostgreSQL, writes the configuration and starts the server.',
-					''
-				].join('\n')
-			);
+			console.log(setupBanner({ host, port, interfaces: networkInterfaces(), code }));
 		});
 	});
 }

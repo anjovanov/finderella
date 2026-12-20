@@ -6,7 +6,15 @@
  * the setup code, and the addresses the terminal lists.
  */
 import { randomInt, timingSafeEqual } from 'node:crypto';
-import { homeUrl, isHomeAccess, isPrivateIpv4, lanInterfaces, publicAddresses } from '../access.js';
+import {
+	homeUrl,
+	isHomeAccess,
+	isHomeHost,
+	isLocalPeer,
+	isPrivateIpv4,
+	lanInterfaces,
+	publicAddresses
+} from '../access.js';
 
 /**
  * What the hub can't start without. `ORIGIN` is the one exception: a hub on a
@@ -100,6 +108,49 @@ export function parseSiteAddress(input) {
 export function forwardTarget({ host, port }) {
 	const everyAddress = host === '0.0.0.0' || host === '::';
 	return homeUrl(everyAddress ? '127.0.0.1' : host.includes(':') ? `[${host}]` : host, port);
+}
+
+/**
+ * Whether a request reached the setup server unencrypted across the internet.
+ * Setup asks for the setup code and the database password, so such a visitor
+ * gets instructions instead of the form, and no setup request is taken.
+ *
+ * A request straight from a public address is one: this server speaks plain
+ * HTTP only. One from this machine or its private network came through a
+ * reverse proxy, a tunnel or the home network, and is one only when the proxy
+ * says it took it over plain HTTP for a name that isn't a home-network one. A
+ * proxy that says nothing is the page's to catch: the browser knows whether it
+ * is on `https:`.
+ * @param {{ peer: string | null | undefined, host: string | null | undefined, forwardedProto?: string | string[] }} request
+ *   `peer`: `socket.remoteAddress`. `host`, `forwardedProto`: the `Host` and `X-Forwarded-Proto` headers.
+ */
+export function isClearInternet({ peer, host, forwardedProto }) {
+	const home = isHomeHost(host);
+	if (!isLocalPeer(peer)) {
+		// At home every device has a global IPv6 address too: there the address it asked for decides.
+		const ipv6 = (peer ?? '').includes(':') && !/^::ffff:/i.test(peer ?? '');
+		return !(ipv6 && home);
+	}
+	const said = Array.isArray(forwardedProto) ? forwardedProto[0] : (forwardedProto ?? '');
+	return said.split(',')[0].trim().toLowerCase() === 'http' && !home;
+}
+
+/**
+ * At most `max` calls per `windowMs`, for the one setup request that needs no code.
+ * @param {{ max: number, windowMs: number, now?: () => number }} options
+ */
+export function createRateLimit({ max, windowMs, now = Date.now }) {
+	/** @type {number[]} */
+	const taken = [];
+	return {
+		allow() {
+			const at = now();
+			while (taken.length > 0 && taken[0] <= at - windowMs) taken.shift();
+			if (taken.length >= max) return false;
+			taken.push(at);
+			return true;
+		}
+	};
 }
 
 /**
@@ -239,11 +290,12 @@ export function explainTlsError(err, target) {
  * Whether the answer that came back through the name is this setup server's own
  * (`/__setup/status` with this run's `boot` id), and if not, what answered.
  * @param {{ status: number, body: string, location: string }} answer
- * @param {{ boot: string, origin: string, hostname: string, forward: string }} context
- *   `forward`: where the proxy has to send requests (`forwardTarget`)
+ * @param {{ boot: string, origin: string, hostname: string, forward: string, showTarget?: boolean }} context
+ *   `forward`: where the proxy has to send requests (`forwardTarget`). `showTarget`:
+ *   whether a redirect's target may be named (not to a visitor without the code).
  * @returns {CheckStep}
  */
-export function judgeProxyAnswer(answer, { boot, origin, hostname, forward }) {
+export function judgeProxyAnswer(answer, { boot, origin, hostname, forward, showTarget = true }) {
 	const { status } = answer;
 	if (status >= 200 && status < 300) {
 		/** @type {unknown} */
@@ -274,7 +326,7 @@ export function judgeProxyAnswer(answer, { boot, origin, hostname, forward }) {
 		let target = 'another address';
 		try {
 			const url = new URL(answer.location, origin);
-			target = `${url.origin}${url.pathname}`.slice(0, 120);
+			if (showTarget) target = `${url.origin}${url.pathname}`.slice(0, 120);
 		} catch {
 			// no usable Location header
 		}
@@ -396,13 +448,9 @@ export function mergeEnvFile(existing, values) {
 }
 
 /**
- * Where the setup page can be opened, as the terminal lists it: the address
- * most likely to be typed comes first.
- *
- * A machine that holds an internet address itself (a rented server, a VPS) is
- * set up from a browser on another computer, so that address leads and its
- * private ones (a provider's internal network) are left out. Anywhere else it
- * is `localhost`, then this machine's addresses on the home network.
+ * Where the setup page can be opened on a machine that isn't on the internet
+ * itself, as the terminal lists it: `localhost`, then this machine's addresses
+ * on the home network.
  * @param {{ host: string, port: number | string, interfaces: import('../access.js').Interfaces }} input `host`: what the server listens on
  * @returns {{ url: string, note: string }[]}
  */
@@ -411,13 +459,6 @@ export function setupUrls({ host, port, interfaces }) {
 		`${homeUrl(hostname.includes(':') ? `[${hostname}]` : hostname, port)}/`;
 	// Listening on one address only: that is the one that answers.
 	if (host !== '0.0.0.0' && host !== '::') return [{ url: at(host), note: '' }];
-	const internet = publicAddresses(interfaces);
-	if (internet.length > 0) {
-		return [
-			...internet.map((address) => ({ url: at(address), note: '' })),
-			{ url: at('localhost'), note: 'on this server itself' }
-		];
-	}
 	return [
 		{ url: at('localhost'), note: '' },
 		...lanInterfaces(interfaces).map((iface) => ({
@@ -425,6 +466,68 @@ export function setupUrls({ host, port, interfaces }) {
 			note: 'from another computer'
 		}))
 	];
+}
+
+/**
+ * What the terminal says while the server waits to be set up.
+ *
+ * A machine that holds an internet address itself (a rented server, a VPS) is
+ * set up from a browser somewhere else, and what is typed there (the code, the
+ * database password) must not cross the internet in the clear. So it is sent
+ * to its domain over HTTPS, with what that takes; the page at its public
+ * address only explains the same and checks the domain. Any other machine gets
+ * the addresses the page opens at.
+ * @param {{ host: string, port: number | string, interfaces: import('../access.js').Interfaces, code: string }} input `host`: what the server listens on
+ * @returns {string}
+ */
+export function setupBanner({ host, port, interfaces, code }) {
+	const internet = publicAddresses(interfaces);
+	if (internet.length === 0) {
+		const lines = ['', '  Finderella is not set up yet.', ''];
+		lines.push(
+			...setupUrls({ host, port, interfaces }).map(
+				({ url, note }, i) =>
+					`${i === 0 ? '  Open   ' : '         '}${url}${note ? `   (${note})` : ''}`
+			),
+			`  Code   ${code}`,
+			'',
+			'  The page checks PostgreSQL, writes the configuration and starts the server.',
+			''
+		);
+		return lines.join('\n');
+	}
+	// Said first: it is why this terminal doesn't list an address to open, as it does elsewhere.
+	const lines = [
+		'',
+		'  A server on the internet (e.g. a VPS) was detected!',
+		'',
+		'  Finderella is not set up yet.',
+		''
+	];
+	lines.push(
+		'  On the internet, its setup page opens at your domain, over HTTPS.',
+		'  Three things have to be in place first:',
+		'',
+		`    DNS     an A record for your domain that points at ${internet.join(' or ')}`,
+		`    Proxy   a reverse proxy that forwards the domain to ${forwardTarget({ host, port })}`,
+		'    TLS     a certificate for the domain on that proxy',
+		'',
+		'  Open   https://<your domain>/',
+		`  Code   ${code}`,
+		''
+	);
+	// The page at the public address explains the same; it is there only when the server listens on it.
+	const reachable =
+		host === '0.0.0.0' || host === '::'
+			? internet[0]
+			: internet.find((address) => address === host);
+	if (reachable) {
+		lines.push(
+			`  Help with the three steps, and a check of your domain: ${homeUrl(reachable, port)}/`,
+			''
+		);
+	}
+	return lines.join('\n');
 }
 
 // No confusable characters (0/O, 1/I/L), like the pairing codes.

@@ -129,6 +129,21 @@ export function isPublicIpv4(address) {
 	return a >= 1 && a <= 223 && !(a === 198 && (b === 18 || b === 19));
 }
 
+/**
+ * Whether the other end of a connection is this machine or its private network:
+ * loopback, the home ranges, link-local, unique local. A browser on the internet
+ * never is; a reverse proxy or an SSH tunnel on this machine always is.
+ * @param {string | null | undefined} address `socket.remoteAddress`, which writes an IPv4 peer of a dual-stack socket as `::ffff:1.2.3.4`
+ */
+export function isLocalPeer(address) {
+	const value = (address ?? '')
+		.toLowerCase()
+		.replace(/^::ffff:/, '')
+		.replace(/%.*$/, '');
+	if (ipv4Octets(value)) return isPrivateIpv4(value);
+	return value === '::1' || /^f[cd]/.test(value) || /^fe[89ab]/.test(value);
+}
+
 /** Name endings that only resolve inside a private network. */
 const HOME_SUFFIXES = ['.local', '.lan', '.home.arpa', '.internal', '.localhost'];
 

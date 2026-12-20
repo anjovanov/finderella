@@ -347,7 +347,8 @@
 				flex-direction: column;
 				gap: 1rem;
 			}
-			.option[hidden] {
+			.option[hidden],
+			.choices[hidden] {
 				display: none;
 			}
 			#form-address {
@@ -424,7 +425,7 @@
 	<body>
 		<p class="wordmark">Finderella</p>
 		<main>
-			<nav aria-label="Setup progress">
+			<nav aria-label="Setup progress" id="progress">
 				<ol class="chapters" id="chapters">
 					<li></li>
 					<li></li>
@@ -436,6 +437,44 @@
 					<strong id="chapter-name"></strong><span id="chapter-count"></span>
 				</p>
 			</nav>
+
+			<!--
+				Shown instead of setup when what is typed here would cross the internet
+				unencrypted (see `clearInternet` in the script). It asks for nothing secret.
+			-->
+			<section id="view-domain" hidden>
+				<h1>Set up this server at your domain</h1>
+				<p class="lede">
+					This page was opened over a connection that isn't encrypted, and setup asks for the setup
+					code and the database password. So setup runs at your domain, over HTTPS, where nobody on
+					the way can read what you type. Three things have to be in place first:
+				</p>
+				<form id="form-domain">
+					<label>
+						Your domain
+						<input
+							id="domain"
+							inputmode="url"
+							autocomplete="off"
+							autocapitalize="none"
+							spellcheck="false"
+							placeholder="https://stream.example.com"
+						/>
+					</label>
+				</form>
+				<ul class="checks" id="domain-checks" hidden></ul>
+				<p class="result" id="domain-result" role="status"></p>
+				<div class="row">
+					<button type="submit" form="form-domain" class="quiet" id="domain-check">
+						Check domain
+					</button>
+					<button type="button" id="domain-continue" disabled>Continue at your domain</button>
+				</div>
+				<p class="hint" id="domain-home">
+					Setting this server up for a home network instead? Open this page on the server itself, at
+					<code id="domain-localhost"></code>.
+				</p>
+			</section>
 
 			<section id="view-code">
 				<h1>Set up this server</h1>
@@ -521,7 +560,12 @@
 				<h1>How will people reach this server?</h1>
 				<p class="lede">This decides the address they open in a browser.</p>
 				<form id="form-address">
-					<div class="choices" role="radiogroup" aria-label="Where it will be watched from">
+					<div
+						class="choices"
+						id="access-choices"
+						role="radiogroup"
+						aria-label="Where it will be watched from"
+					>
 						<label class="choice">
 							<input type="radio" name="access" value="home" />
 							Home network
@@ -584,36 +628,51 @@
 							/>
 						</label>
 						<p class="hint">
-							Your domain, as people will type it. Before you continue, three things have to be in
-							place:
+							Your domain, as people will type it.
+							<span id="needs-intro">Before you continue, three things have to be in place:</span>
 						</p>
-						<ol class="notes">
-							<li>
-								<strong>A DNS record</strong>: an <code>A</code> record for the domain that points
-								at
-								<span id="public-address"></span>
-							</li>
-							<li>
-								<strong>A reverse proxy</strong> (Caddy, nginx, Traefik) that forwards the domain to
-								this server at <code id="forward-target"></code>, WebSocket upgrades included.
-							</li>
-							<li>
-								<strong>TLS</strong>: a certificate for the domain on that proxy, so that the
-								address starts with <code>https://</code>.
-							</li>
-						</ol>
-						<details>
-							<summary>Example: Caddy</summary>
-							<div>
-								<p class="hint">
-									With Caddy installed on this server, this is all its configuration file (the
-									Caddyfile) needs. Caddy gets the certificate by itself once the DNS record is in
-									place and ports 80 and 443 are open to the internet, and it forwards WebSocket
-									upgrades without more settings.
-								</p>
-								<pre id="proxy-example"></pre>
-							</div>
-						</details>
+						<!-- What a domain needs. The instructions view takes this block when it is shown. -->
+						<div class="option" id="domain-needs">
+							<ol class="notes">
+								<li>
+									<strong>A DNS record</strong>: an <code>A</code> record for the domain that points
+									at
+									<span id="public-address"></span>
+								</li>
+								<li>
+									<strong>A reverse proxy</strong> (Caddy, nginx, Traefik) that forwards the domain
+									to this server at <code id="forward-target"></code>, WebSocket upgrades included.
+								</li>
+								<li>
+									<strong>TLS</strong>: a certificate for the domain on that proxy, so that the
+									address starts with <code>https://</code>.
+								</li>
+							</ol>
+							<details>
+								<summary>Example: Caddy</summary>
+								<div>
+									<p class="hint">
+										With Caddy installed on this server, this is all its configuration file (the
+										Caddyfile) needs. Caddy gets the certificate by itself once the DNS record is in
+										place and ports 80 and 443 are open to the internet, and it forwards WebSocket
+										upgrades without more settings.
+									</p>
+									<pre id="proxy-example"></pre>
+								</div>
+							</details>
+							<details>
+								<summary>Example: nginx</summary>
+								<div>
+									<p class="hint">
+										In the <code>server</code> block that holds the certificate for your domain
+										(certbot's nginx plugin writes those lines), this forwards everything to this
+										server. The <code>Host</code> line matters: without it nginx names this server
+										instead of your domain, and setup refuses what it is sent.
+									</p>
+									<pre id="nginx-example"></pre>
+								</div>
+							</details>
+						</div>
 						<p class="hint">
 							Sign-in only works at this address. It can be changed later as <code>ORIGIN</code> in
 							the configuration file.
@@ -639,9 +698,23 @@
 			</section>
 		</main>
 
+		<!-- The server writes `window.__connection` here with each answer (server/setup/index.js). -->
+		<!--connection-->
 		<script>
 			'use strict';
 			const $ = (id) => document.getElementById(id);
+			/** How this page got here, as the server saw it: `{ clear, home, host, forward, boot }`. */
+			const connection = window.__connection;
+			/**
+			 * Unencrypted and not on the home network: what is typed here would cross the
+			 * internet in the clear, so this page explains instead of asking. The server knows
+			 * when it was asked straight from a public address. Through a reverse proxy only
+			 * this browser knows whether it is on https, and a `Host` that isn't this page's
+			 * own address shows that there is such a proxy.
+			 */
+			const clearInternet =
+				connection.clear ||
+				(location.protocol === 'http:' && (connection.host !== location.host || !connection.home));
 			const CHAPTERS = ['Code', 'This machine', 'Database', 'Address', 'Start'];
 			const VIEWS = ['code', 'checks', 'database', 'address', 'finish'];
 
@@ -668,7 +741,11 @@
 					?.focus();
 			}
 
-			/** POST to the setup server. A refused code sends the visitor back to the first step. */
+			/**
+			 * POST to the setup server. A refused code, or a request the server won't take at
+			 * all (403: not encrypted, or a proxy that hides the site's address), sends the
+			 * visitor back to the first step with the reason.
+			 */
 			async function post(path, body) {
 				const res = await fetch(path, {
 					method: 'POST',
@@ -676,7 +753,7 @@
 					body: JSON.stringify(body ?? {})
 				});
 				const data = await res.json();
-				if (res.status === 401 || res.status === 429) {
+				if (res.status === 401 || res.status === 403 || res.status === 429) {
 					show('code');
 					$('code-error').textContent = data.error.message;
 					throw new Error('code refused');
@@ -865,6 +942,12 @@
 			/** `http://host[:port]`, without HTTP's own port. */
 			const homeUrl = (host) => 'http://' + host + (network.port === 80 ? '' : ':' + network.port);
 
+			/**
+			 * Setup is running at the server's own domain already (through its reverse proxy,
+			 * over HTTPS): that is the address, and a home-network server wouldn't answer here.
+			 */
+			const atDomain = location.protocol === 'https:' && !connection.home;
+
 			function showAddress() {
 				if (!document.querySelector('input[name=access]:checked')) {
 					$('local-name').value = network.name;
@@ -872,20 +955,22 @@
 						'.local' + (network.port === 80 ? '' : ':' + network.port);
 					$('localhost-url').textContent = homeUrl('localhost');
 					$('firewall-port').textContent = network.port;
-					$('public-address').textContent =
-						network.public.length > 0
-							? network.public.join(' or ') + ", this server's public IP address."
-							: "this server's public IP address. Your hosting provider shows it; at home it is your router's address, and the router has to forward ports 80 and 443 to this computer.";
-					$('forward-target').textContent = network.forward;
 					// A domain is typed. The address in use is offered only when the page was
-					// opened through the proxy already: then it is the domain.
+					// opened through a proxy over HTTPS: then it is the domain.
 					if (location.protocol === 'https:') $('origin').value = location.origin;
-					renderProxyExample();
-					document.querySelector('input[name=access][value=' + network.suggested + ']').checked =
-						true;
+					renderNeeds(network.public);
+					$('access-choices').hidden = atDomain;
+					// What a domain needs is in place already, or this page wouldn't have opened.
+					$('needs-intro').hidden = atDomain;
+					$('domain-needs').hidden = atDomain;
+					document.querySelector(
+						'input[name=access][value=' + (atDomain ? 'internet' : network.suggested) + ']'
+					).checked = true;
 				}
 				renderAccess();
 				show('address');
+				// Nothing to type or to click: this browser is at the address.
+				if (atDomain && !addressOk) void checkAddress();
 			}
 
 			function renderAccess() {
@@ -997,9 +1082,9 @@
 			}
 			$('local-name').addEventListener('change', () => void changeName());
 
-			/** The typed address as the server will store it, or null while it can't be one. */
-			function typedOrigin() {
-				const typed = $('origin').value.trim();
+			/** The address typed into `field` as the server will store it, or null while it can't be one. */
+			function typedOrigin(field) {
+				const typed = field.value.trim();
 				try {
 					// A name without a scheme means https://, as the server reads it.
 					const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : 'https://' + typed);
@@ -1009,13 +1094,28 @@
 				}
 			}
 
-			function renderProxyExample() {
-				const url = typedOrigin();
+			/** What a domain needs, with this server's own values in it. */
+			function renderNeeds(publicAddresses) {
+				$('public-address').textContent =
+					publicAddresses.length > 0
+						? publicAddresses.join(' or ') + ", this server's public IP address."
+						: "this server's public IP address. Your hosting provider shows it; at home it is your router's address, and the router has to forward ports 80 and 443 to this computer.";
+				$('forward-target').textContent = connection.forward;
+				renderProxyExamples();
+			}
+
+			/** The proxy configurations, for the domain typed so far. */
+			function renderProxyExamples() {
+				const url = typedOrigin(clearInternet ? $('domain') : $('origin'));
 				$('proxy-example').textContent =
 					(url ? url.host : 'stream.example.com') +
 					' {\n\treverse_proxy ' +
-					network.forward.replace('http://', '') +
+					connection.forward.replace('http://', '') +
 					'\n}';
+				$('nginx-example').textContent =
+					'location / {\n\tproxy_pass ' +
+					connection.forward +
+					';\n\tproxy_http_version 1.1;\n\tproxy_set_header Host $host;\n\tproxy_set_header X-Forwarded-Proto $scheme;\n\tproxy_set_header Upgrade $http_upgrade;\n\tproxy_set_header Connection "upgrade";\n}';
 			}
 
 			let addressCheck = 0;
@@ -1031,7 +1131,7 @@
 			}
 			$('origin').addEventListener('input', () => {
 				resetAddressCheck();
-				renderProxyExample();
+				renderProxyExamples();
 			});
 
 			/** Whether this browser gets to this server at `origin`: the name test, at a domain. */
@@ -1041,11 +1141,28 @@
 						cache: 'no-store',
 						signal: AbortSignal.timeout(8000)
 					});
-					return (await res.json()).boot === network.boot;
+					return (await res.json()).boot === connection.boot;
 				} catch {
 					// no record seen from here, no certificate this browser trusts, or another site
 					return false;
 				}
+			}
+
+			/** The check's three lines. What the server couldn't see for itself but this browser did counts as seen. */
+			function renderSteps(listId, steps, opens) {
+				const list = $(listId);
+				list.replaceChildren();
+				for (const [key, title, seenHere] of ADDRESS_STEPS) {
+					const step = steps[key];
+					const proven = opens && (step.status === 'bad' || step.status === 'skipped');
+					const li = document.createElement('li');
+					if (!proven && step.status !== 'ok') li.className = step.status;
+					const small = document.createElement('small');
+					small.textContent = proven ? seenHere : step.message;
+					li.append(title, small);
+					list.append(li);
+				}
+				list.hidden = false;
 			}
 
 			const ADDRESS_STEPS = [
@@ -1062,7 +1179,7 @@
 			async function checkAddress() {
 				resetAddressCheck();
 				const check = addressCheck;
-				const url = typedOrigin();
+				const url = typedOrigin($('origin'));
 				$('address-check').disabled = true;
 				setResult('address-result', '', 'Checking…');
 				let data;
@@ -1083,21 +1200,8 @@
 				if (!data.ok) return setResult('address-result', 'bad', data.error.message);
 
 				$('origin').value = data.origin;
-				renderProxyExample();
-				const list = $('address-checks');
-				list.replaceChildren();
-				for (const [key, title, seenHere] of ADDRESS_STEPS) {
-					const step = data.steps[key];
-					// What the server couldn't see for itself, this browser did.
-					const proven = opens && (step.status === 'bad' || step.status === 'skipped');
-					const li = document.createElement('li');
-					if (!proven && step.status !== 'ok') li.className = step.status;
-					const small = document.createElement('small');
-					small.textContent = proven ? seenHere : step.message;
-					li.append(title, small);
-					list.append(li);
-				}
-				list.hidden = false;
+				renderProxyExamples();
+				renderSteps('address-checks', data.steps, opens);
 
 				addressOk = data.reached || opens;
 				wizardUrl = opens ? data.origin + '/setup' : '/setup';
@@ -1192,6 +1296,8 @@
 					await new Promise((resolve) => setTimeout(resolve, 1000));
 					try {
 						const res = await fetch('/__setup/status', { cache: 'no-store' });
+						// Through a reverse proxy "nothing is listening" is an answer, from the proxy.
+						if (res.status === 502 || res.status === 503 || res.status === 504) continue;
 						const isSetupServer =
 							res.ok &&
 							(res.headers.get('content-type') ?? '').includes('application/json') &&
@@ -1210,7 +1316,108 @@
 					'The configuration was written. Look at the terminal for an error, then start the server again.';
 			}
 
-			show('code');
+			// --- Instead of setup: the page a server on the internet shows over plain HTTP ---
+			/** The domain this browser was seen to open, for "Continue". */
+			let domainOrigin = '';
+			let domainCheck = 0;
+			function resetDomainCheck() {
+				domainCheck++;
+				domainOrigin = '';
+				$('domain-check').disabled = false;
+				$('domain-continue').disabled = true;
+				$('domain-checks').hidden = true;
+				setResult('domain-result', '', '');
+			}
+			$('domain').addEventListener('input', () => {
+				resetDomainCheck();
+				renderProxyExamples();
+			});
+
+			function showDomain() {
+				for (const name of VIEWS) $('view-' + name).hidden = true;
+				$('progress').hidden = true;
+				$('view-domain').hidden = false;
+				$('view-domain').querySelector('.lede').after($('domain-needs'));
+				// The address in the address bar got here, so it is the one a record has to point at.
+				renderNeeds(/^(\d{1,3}\.){3}\d{1,3}$/.test(location.hostname) ? [location.hostname] : []);
+				// A home-network setup starts on the server itself, where nothing leaves the machine.
+				const local = connection.forward.includes('//127.0.0.1');
+				$('domain-home').hidden = !local;
+				$('domain-localhost').textContent = connection.forward.replace('127.0.0.1', 'localhost');
+				$('domain').focus();
+			}
+
+			/**
+			 * The address check without the setup code, which must not be typed here. The
+			 * server only looks at a domain that points at itself; what counts is whether
+			 * this browser gets to this server through the domain, since it goes there next.
+			 */
+			async function checkDomain() {
+				resetDomainCheck();
+				const check = domainCheck;
+				const url = typedOrigin($('domain'));
+				$('domain-check').disabled = true;
+				setResult('domain-result', '', 'Checking…');
+				let data;
+				let opens;
+				try {
+					[data, opens] = await Promise.all([
+						fetch('/__setup/domain', {
+							method: 'POST',
+							headers: { 'content-type': 'application/json' },
+							body: JSON.stringify({ origin: $('domain').value })
+						}).then((res) => res.json()),
+						url ? opensHere(url.origin) : false
+					]);
+				} catch {
+					data = { ok: false, error: { message: 'The setup server did not answer.' } };
+				} finally {
+					if (check === domainCheck) $('domain-check').disabled = false;
+				}
+				// The domain was edited meanwhile: this answer is about another one.
+				if (check !== domainCheck) return;
+				if (!data.ok) return setResult('domain-result', 'bad', data.error.message);
+
+				$('domain').value = data.origin;
+				renderProxyExamples();
+				renderSteps('domain-checks', data.steps, opens);
+				if (opens) {
+					domainOrigin = data.origin;
+					$('domain-continue').disabled = false;
+					setResult(
+						'domain-result',
+						'ok',
+						data.origin +
+							' leads to this server. Continue there: what you type is encrypted on the way.'
+					);
+					$('domain-continue').focus();
+					return;
+				}
+				const marked = Object.values(data.steps).some((step) => step.status === 'bad');
+				setResult(
+					'domain-result',
+					'bad',
+					marked
+						? data.origin +
+								" doesn't lead to this server yet. Fix what is marked above, then check again."
+						: data.reached
+							? data.origin +
+								" leads to this server, but this browser couldn't open it. Ports 80 and 443 may have to be opened in a firewall in front of the server, or the DNS record hasn't reached this computer yet. Check again in a moment."
+							: "This browser couldn't open " +
+								data.origin +
+								", and the server can't look further from its side. The certificate or the reverse proxy isn't ready, or ports 80 and 443 are closed to the internet. Check again when they are."
+				);
+			}
+			$('form-domain').addEventListener('submit', (event) => {
+				event.preventDefault();
+				void checkDomain();
+			});
+			$('domain-continue').addEventListener('click', () => {
+				if (domainOrigin) location.assign(domainOrigin + '/');
+			});
+
+			if (clearInternet) showDomain();
+			else show('code');
 		</script>
 	</body>
 </html>

@@ -2,16 +2,19 @@ import { describe, expect, it } from 'vitest';
 import {
 	buildDatabaseUrl,
 	createCodeGuard,
+	createRateLimit,
 	describeDns,
 	explainDatabaseError,
 	explainTlsError,
 	forwardTarget,
 	generateSetupCode,
+	isClearInternet,
 	judgeProxyAnswer,
 	mergeEnvFile,
 	missingConfig,
 	nodeVersionOk,
 	parseSiteAddress,
+	setupBanner,
 	setupUrls
 } from './core.js';
 
@@ -280,6 +283,72 @@ describe('judgeProxyAnswer', () => {
 			'https://stream.example.com/login'
 		);
 	});
+
+	it('keeps the target to itself for a visitor without the code', () => {
+		const told = judgeProxyAnswer(answer(301, '', 'https://intranet.example.com/login'), {
+			...context,
+			showTarget: false
+		});
+		expect(told.code).toBe('redirect');
+		expect(told.message).not.toContain('intranet');
+	});
+});
+
+describe('isClearInternet', () => {
+	const from = (/** @type {string} */ peer, /** @type {string} */ host, forwardedProto = '') =>
+		isClearInternet({ peer, host, forwardedProto });
+
+	it('is true straight from a public address, whatever was asked for', () => {
+		expect(from('198.51.100.4', '203.0.113.9:9463')).toBe(true);
+		expect(from('::ffff:198.51.100.4', 'stream.example.com:9463')).toBe(true);
+		expect(from('198.51.100.4', 'localhost:9463')).toBe(true);
+		expect(isClearInternet({ peer: undefined, host: '203.0.113.9:9463' })).toBe(true);
+	});
+
+	it('is false on the home network, on the machine itself and through a tunnel', () => {
+		expect(from('192.168.1.20', '192.168.1.50:9463')).toBe(false);
+		expect(from('192.168.1.20', 'finderella.local:9463')).toBe(false);
+		expect(from('127.0.0.1', 'localhost:9463')).toBe(false);
+		expect(from('::1', 'localhost:8080')).toBe(false);
+	});
+
+	it('lets a global IPv6 address through at home, where every device has one', () => {
+		expect(from('2a01:4f8::20', 'finderella.local:9463')).toBe(false);
+		expect(from('2a01:4f8::20', '[2a01:4f8::1]:9463')).toBe(true);
+		expect(from('2a01:4f8::20', 'stream.example.com:9463')).toBe(true);
+	});
+
+	it('believes a reverse proxy that says how it was reached', () => {
+		expect(from('127.0.0.1', 'stream.example.com', 'https')).toBe(false);
+		expect(from('127.0.0.1', 'stream.example.com', 'http')).toBe(true);
+		expect(from('127.0.0.1', 'stream.example.com', 'HTTP, https')).toBe(true);
+		expect(
+			isClearInternet({ peer: '::1', host: 'stream.example.com', forwardedProto: ['http'] })
+		).toBe(true);
+		// A proxy on the home network over plain HTTP is still the home network.
+		expect(from('192.168.1.2', 'media.lan', 'http')).toBe(false);
+	});
+
+	it('leaves a proxy that says nothing to the page', () => {
+		expect(from('127.0.0.1', 'stream.example.com')).toBe(false);
+		expect(from('127.0.0.1', '127.0.0.1:9463')).toBe(false);
+	});
+});
+
+describe('createRateLimit', () => {
+	it('allows a few calls per window', () => {
+		let now = 0;
+		const limit = createRateLimit({ max: 2, windowMs: 1000, now: () => now });
+		expect(limit.allow()).toBe(true);
+		now = 400;
+		expect(limit.allow()).toBe(true);
+		expect(limit.allow()).toBe(false);
+		now = 1000;
+		expect(limit.allow()).toBe(true);
+		expect(limit.allow()).toBe(false);
+		now = 1400;
+		expect(limit.allow()).toBe(true);
+	});
 });
 
 describe('explainDatabaseError', () => {
@@ -384,13 +453,6 @@ describe('setupUrls', () => {
 		]);
 	});
 
-	it('leads with the public address of a rented server and leaves its private ones out', () => {
-		expect(setupUrls({ host: '0.0.0.0', port: 9463, interfaces: rented })).toEqual([
-			{ url: 'http://203.0.113.9:9463/', note: '' },
-			{ url: 'http://localhost:9463/', note: 'on this server itself' }
-		]);
-	});
-
 	it('is the one address the server listens on, when HOST names one', () => {
 		expect(setupUrls({ host: '127.0.0.1', port: 9463, interfaces: rented })).toEqual([
 			{ url: 'http://127.0.0.1:9463/', note: '' }
@@ -398,6 +460,55 @@ describe('setupUrls', () => {
 		expect(setupUrls({ host: '::1', port: 80, interfaces: rented })).toEqual([
 			{ url: 'http://[::1]/', note: '' }
 		]);
+	});
+});
+
+describe('setupBanner', () => {
+	const lo = [{ address: '127.0.0.1', netmask: '255.0.0.0', family: 'IPv4', internal: true }];
+	const home = {
+		lo,
+		wlan0: [{ address: '192.168.1.50', netmask: '255.255.255.0', family: 'IPv4', internal: false }]
+	};
+	const rented = {
+		lo,
+		eth0: [
+			{ address: '203.0.113.9', netmask: '255.255.240.0', family: 'IPv4', internal: false },
+			{ address: '10.19.0.5', netmask: '255.255.0.0', family: 'IPv4', internal: false }
+		]
+	};
+	const code = 'ABCD-EFGH';
+
+	it('lists where the page opens on a machine that is not on the internet', () => {
+		const banner = setupBanner({ host: '0.0.0.0', port: 9463, interfaces: home, code });
+		expect(banner).toContain('  Open   http://localhost:9463/\n');
+		expect(banner).toContain('         http://192.168.1.50:9463/   (from another computer)\n');
+		expect(banner.split('\n')[1]).toBe('  Finderella is not set up yet.');
+		expect(banner).toContain('  Code   ABCD-EFGH\n');
+		expect(banner).not.toContain('domain');
+	});
+
+	it('sends a rented server to its domain, with what that takes', () => {
+		const banner = setupBanner({ host: '0.0.0.0', port: 9463, interfaces: rented, code });
+		// The first thing it says: why no address to open is listed here.
+		expect(banner.split('\n')[1]).toBe('  A server on the internet (e.g. a VPS) was detected!');
+		expect(banner).toContain('an A record for your domain that points at 203.0.113.9\n');
+		expect(banner).toContain('forwards the domain to http://127.0.0.1:9463\n');
+		expect(banner).toContain('  Open   https://<your domain>/\n');
+		expect(banner).toContain('  Code   ABCD-EFGH\n');
+		// The page at the public address only explains; nothing is typed there.
+		expect(banner).toContain('a check of your domain: http://203.0.113.9:9463/\n');
+		// Its other addresses are no place to do setup at.
+		expect(banner).not.toContain('localhost');
+		expect(banner).not.toContain('10.19.0.5');
+	});
+
+	it('names the help page only where the server listens', () => {
+		const loopback = setupBanner({ host: '127.0.0.1', port: 9463, interfaces: rented, code });
+		expect(loopback).toContain('  Open   https://<your domain>/\n');
+		expect(loopback).not.toContain('Help with');
+		const one = setupBanner({ host: '203.0.113.9', port: 80, interfaces: rented, code });
+		expect(one).toContain('forwards the domain to http://203.0.113.9\n');
+		expect(one).toContain('a check of your domain: http://203.0.113.9/\n');
 	});
 });
 

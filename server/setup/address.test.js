@@ -97,3 +97,81 @@ describe('checkAddress', () => {
 		expect(found.steps.dns).toMatchObject({ status: 'warn', code: 'elsewhere' });
 	});
 });
+
+describe('checkAddress for a visitor without the code', () => {
+	const open = { ...context, selfOnly: ['203.0.113.9'] };
+
+	it('connects to its own address only, and to that very address', async () => {
+		/** @type {(string | undefined)[]} */
+		const pins = [];
+		const found = await checkAddress(site, open, {
+			resolve: async () => [
+				{ address: '2a01:4f8::1', family: 6 },
+				{ address: '203.0.113.9', family: 4 }
+			],
+			request: async (_site, pin) => {
+				pins.push(pin);
+				return status({ setup: true, boot: 'abc123' });
+			}
+		});
+		expect(pins).toEqual(['203.0.113.9']);
+		expect(found.reached).toBe(true);
+	});
+
+	it('never connects to a name that points elsewhere', async () => {
+		let asked = false;
+		const found = await checkAddress(site, open, {
+			resolve: async () => [{ address: '104.21.5.7', family: 4 }],
+			request: async () => {
+				asked = true;
+				return status({});
+			}
+		});
+		expect(asked).toBe(false);
+		expect(found.reached).toBe(false);
+		expect(found.steps).toMatchObject({
+			dns: { status: 'warn', code: 'elsewhere' },
+			tls: { status: 'skipped', code: 'not-tried' },
+			proxy: { status: 'skipped', code: 'not-tried' }
+		});
+	});
+
+	it('never connects to another port, where a firewall may be hiding something', async () => {
+		let asked = false;
+		const found = await checkAddress({ ...site, origin: `${site.origin}:8443`, port: 8443 }, open, {
+			resolve: here,
+			request: async () => {
+				asked = true;
+				return status({});
+			}
+		});
+		expect(asked).toBe(false);
+		expect(found.steps.tls).toMatchObject({
+			status: 'skipped',
+			message: expect.stringContaining('443')
+		});
+	});
+
+	it('reports a name that only resolves privately as not found', async () => {
+		const found = await checkAddress(site, open, {
+			resolve: async () => [
+				{ address: '10.0.0.7', family: 4 },
+				{ address: 'fd00::7', family: 6 }
+			]
+		});
+		expect(found.steps.dns).toMatchObject({ status: 'bad', code: 'no-record' });
+		expect(found.steps.dns.message).not.toContain('10.0.0.7');
+	});
+
+	it('does not say where a redirect leads', async () => {
+		const found = await checkAddress(site, open, {
+			resolve: here,
+			request: async () => ({
+				secure: true,
+				answer: { status: 301, body: '', location: 'https://intranet.example.com/' }
+			})
+		});
+		expect(found.steps.proxy.code).toBe('redirect');
+		expect(found.steps.proxy.message).not.toContain('intranet');
+	});
+});

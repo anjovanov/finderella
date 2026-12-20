@@ -2,6 +2,19 @@
 
 ## 2026-12-20
 
+**Setup on a server on the internet runs at its domain, over HTTPS** (no schema change).
+
+- Before, a rented server's terminal said to open `http://<public-ip>:9463/`, and the setup code and the database password typed there crossed the internet unencrypted. Now the setup page is never shown over an unencrypted connection from the internet, and setup requests over one are refused.
+- On a rented server the terminal prints what setup needs instead: an `A` record for your domain that points at the server's address, a reverse proxy that forwards the domain to the server's port, a certificate on that proxy. Then `https://<your domain>/`, and the code.
+- `http://<public-ip>:9463/` stays open, but as an instructions page: the same three steps with the server's own address and port, a Caddy and an nginx example, and a **Check domain** box. Nothing secret is asked there. When your browser gets to the server through the domain, **Continue at your domain** takes you to the setup page over HTTPS.
+- **Check domain** works without the setup code, so it is limited: the server connects only to its own public address, on port 443, and a name that only resolves inside a private network counts as not found. Twelve checks a minute. On clouds that keep the public address off the machine (AWS, Google Cloud, Azure, Oracle) and behind Cloudflare, it reports the DNS record and whether your browser got through, without the certificate and proxy lines.
+- At the domain, setup has the same steps as before. The address step arrives with the domain filled in and checked, and **Home network** is not offered there: a home-network server wouldn't answer at a domain.
+- A connection counts as unencrypted from the internet when it comes straight from a public address, when a reverse proxy reports that it took the request over plain HTTP, or when the browser is on `http://` at an address that isn't a home-network one. Home networks, `localhost` on the server itself and an SSH tunnel are not affected.
+- **nginx has to pass the original `Host` header** (`proxy_set_header Host $host;`) for setup to work through it. Without that line, setup says so after the code is entered. Caddy passes it by default.
+- After **Finish setup** the page now waits while the reverse proxy answers 502 during the restart. Before, it would have moved on at once and shown the proxy's error page.
+- Only a server that isn't set up yet is affected.
+- Not covered: tried in an isolated network that imitates a server with a public address, with stand-in proxies and headless Chrome, not on a real rented server with a real domain. A proxy that hands requests on over plain HTTP in a way neither the server nor the browser can see (Cloudflare's "Flexible" mode) is not noticed.
+
 **Setup: what a domain needs, and a check that it leads to the server** (no schema change).
 
 - Choosing **Internet, my own domain** on the setup page now lists what has to be in place first: an `A` record for the domain that points at the server's public IP address (shown when the server holds it itself, as a rented server does), a reverse proxy that forwards the domain to the server's port with WebSocket upgrades, and a TLS certificate on that proxy. A short Caddy example is filled in with the typed domain and the port.

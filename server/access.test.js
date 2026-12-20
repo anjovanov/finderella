@@ -8,6 +8,7 @@ import {
 	homeUrl,
 	hostRefusedPage,
 	isHomeHost,
+	isLocalPeer,
 	isPublicIpv4,
 	lanInterfaces,
 	listenPort,
@@ -214,6 +215,28 @@ describe('isPublicIpv4', () => {
 			'example.com'
 		]) {
 			expect(isPublicIpv4(address), address).toBe(false);
+		}
+	});
+});
+
+describe('isLocalPeer', () => {
+	it('is true for this machine and its private network', () => {
+		for (const peer of [
+			'127.0.0.1',
+			'::1',
+			'::ffff:127.0.0.1',
+			'192.168.1.20',
+			'::ffff:10.0.0.7'
+		]) {
+			expect(isLocalPeer(peer), peer).toBe(true);
+		}
+		expect(isLocalPeer('fe80::1c2b:3aff:fe4d:5e6f%eth0')).toBe(true);
+		expect(isLocalPeer('fd12:3456::1')).toBe(true);
+	});
+
+	it('is false for an address on the internet, and for none at all', () => {
+		for (const peer of ['203.0.113.9', '::ffff:198.51.100.4', '2a01:4f8::1', '', undefined]) {
+			expect(isLocalPeer(peer), String(peer)).toBe(false);
 		}
 	});
 });

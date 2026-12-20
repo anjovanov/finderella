@@ -12,9 +12,16 @@
  *
  * The answer holds verdicts only, never what the other side sent: this connects
  * to whatever name it is given.
+ *
+ * A visitor without the setup code may ask too (the page a server on the
+ * internet shows before setup). For them it connects to nothing but an address
+ * this machine holds itself, on the HTTPS port: anything else would let a
+ * stranger look at other hosts, or at ports a firewall hides, through this
+ * server. Names that only resolve privately are reported as not found.
  */
 import { lookup } from 'node:dns/promises';
 import https from 'node:https';
+import { isPublicIpv4 } from '../access.js';
 import { describeDns, explainTlsError, judgeProxyAnswer, STEP_SKIPPED } from './core.js';
 
 /** How long the lookup, and then the connection, may stay silent. */
@@ -53,12 +60,17 @@ async function resolveName(hostname) {
 	}
 }
 
+/** An address that is routed on the internet (IPv6: global unicast, 2000::/3). */
+const isPublicAddress = (/** @type {{ address: string, family: number }} */ entry) =>
+	entry.family === 4 ? isPublicIpv4(entry.address) : /^[23][0-9a-f]{3}:/i.test(entry.address);
+
 /**
  * `GET /__setup/status` at the address. Never rejects, and follows no redirect.
  * @param {Site} site
+ * @param {string} [pin] the one address to connect to, whatever the name resolves to by then
  * @returns {Promise<Attempt>}
  */
-function requestStatus(site) {
+function requestStatus(site, pin) {
 	return new Promise((resolve) => {
 		let secure = false;
 		const req = https.request(
@@ -70,7 +82,16 @@ function requestStatus(site) {
 				// A connection of its own: a reused one would skip the handshake this looks at.
 				agent: false,
 				timeout: TIMEOUT_MS,
-				headers: { accept: 'application/json' }
+				headers: { accept: 'application/json' },
+				// The name still goes into the handshake and the request; only the address is fixed.
+				...(pin && {
+					lookup: (
+						/** @type {string} */ _hostname,
+						/** @type {{ all?: boolean }} */ options,
+						/** @type {(...result: unknown[]) => void} */ callback
+					) =>
+						options.all ? callback(null, [{ address: pin, family: 4 }]) : callback(null, pin, 4)
+				})
 			},
 			(res) => {
 				/** @type {Buffer[]} */
@@ -114,10 +135,11 @@ function requestStatus(site) {
  * The three things a site address needs, in the order they depend on each other:
  * a failed one leaves the rest unchecked.
  * @param {Site} site
- * @param {{ boot: string, forward: string, publicAddresses: string[] }} context
+ * @param {{ boot: string, forward: string, publicAddresses: string[], selfOnly?: string[] }} context
  *   `boot`: this setup run's id, which `/__setup/status` answers with. `forward`:
  *   where a proxy has to send requests. `publicAddresses`: the internet addresses
- *   this machine holds itself.
+ *   this machine holds itself, for the wording. `selfOnly`: set for a visitor
+ *   without the setup code, to the only addresses a connection may then go to.
  * @param {{ resolve?: typeof resolveName, request?: typeof requestStatus }} [deps] for tests
  * @returns {Promise<{ reached: boolean, steps: { dns: CheckStep, tls: CheckStep, proxy: CheckStep } }>}
  *   `reached`: a request through the address arrived at this server
@@ -125,6 +147,7 @@ function requestStatus(site) {
 export async function checkAddress(site, context, deps = {}) {
 	const { resolve = resolveName, request = requestStatus } = deps;
 	const { hostname } = site;
+	const { selfOnly } = context;
 
 	/** @type {{ address: string, family: number }[]} */
 	let addresses = [];
@@ -148,12 +171,36 @@ export async function checkAddress(site, context, deps = {}) {
 			};
 		}
 	}
+	// Without the code, a name inside a private network is as good as none: saying
+	// where it points would let a stranger read this network's names.
+	if (selfOnly) addresses = addresses.filter(isPublicAddress);
 	const dns = describeDns({ hostname, addresses, publicAddresses: context.publicAddresses });
 	if (dns.status === 'bad') {
 		return { reached: false, steps: { dns, tls: STEP_SKIPPED, proxy: STEP_SKIPPED } };
 	}
 
-	const attempt = await request(site);
+	/** @type {string | undefined} */
+	let pin;
+	if (selfOnly) {
+		pin = addresses.find((entry) => selfOnly.includes(entry.address))?.address;
+		const why =
+			site.port !== 443
+				? 'before setup it only tries the standard HTTPS port, 443'
+				: pin
+					? ''
+					: "before setup it only connects to an address it holds itself, and the name doesn't point at one";
+		if (why) {
+			/** @type {CheckStep} */
+			const left = {
+				status: 'skipped',
+				code: 'not-tried',
+				message: `Not checked by the server: ${why}.`
+			};
+			return { reached: false, steps: { dns, tls: left, proxy: left } };
+		}
+	}
+
+	const attempt = await request(site, pin);
 	if (!attempt.secure) {
 		return {
 			reached: false,
@@ -184,7 +231,8 @@ export async function checkAddress(site, context, deps = {}) {
 		boot: context.boot,
 		origin: site.origin,
 		hostname,
-		forward: context.forward
+		forward: context.forward,
+		showTarget: !selfOnly
 	});
 	return { reached: proxy.status === 'ok', steps: { dns, tls, proxy } };
 }

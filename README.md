@@ -67,14 +67,16 @@ it prints, enter the code from the terminal, and it checks PostgreSQL, writes `.
 creates the tables and starts the hub. (To configure by hand instead: `cp .env.example
 .env`, fill it in, `npm run db:migrate:deploy`, `npm start`.)
 
-On a rented server (VPS) the terminal prints the server's public address first, so the
-page can be opened from your own computer. It finds that address on the server's own
-network card, where most providers put it. AWS, Google Cloud, Azure and Oracle keep it
-off the machine: there, type the instance's public IP and the port yourself. If the page
-doesn't open, allow the port in the provider's firewall. That address is plain HTTP, so
-the setup code and the database password are not encrypted on the way; to avoid that,
-open `http://localhost:9463` through an SSH tunnel instead
-(`ssh -L 9463:localhost:9463 user@server`).
+On a rented server (VPS), setup runs at your domain, over HTTPS, so that the setup code
+and the database password never cross the internet unencrypted. The terminal says what
+that takes: a DNS `A` record for the domain that points at the server, a reverse proxy
+that forwards the domain to the server's port, and a certificate on that proxy (see
+below). Then open `https://your-domain/` and enter the code. The server's public address
+(`http://<ip>:9463`) stays open, but only explains those steps and checks your domain:
+nothing is typed there. The server finds its public address on its own network card,
+where most providers put it. AWS, Google Cloud, Azure and Oracle keep it off the machine:
+there the terminal lists local addresses, and the page at the instance's public IP says
+the same as above. If that page doesn't open, allow the port in the provider's firewall.
 
 The server listens on port **9463**; `PORT` in `.env` changes it.
 
@@ -114,7 +116,9 @@ tarball. A source checkout that hasn't been built refuses to start and says so.
 
 For a server reached over the internet, put a TLS reverse proxy in front (nginx/Caddy)
 and make sure WebSocket upgrades are forwarded on `/gateway/ws` and `/ws/together` (nginx:
-`proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade";`). A
+`proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade";`). nginx
+also has to pass the site's address on (`proxy_set_header Host $host;`), or setup refuses
+what it is sent; the setup page shows a complete example for nginx and for Caddy. A
 home-network server needs none: devices connect to it directly.
 
 Open the site. A new hub shows a short setup wizard: it checks the address and WebSocket
