@@ -7,6 +7,7 @@ import {
 	homeOrigin,
 	homeUrl,
 	hostRefusedPage,
+	hubUrls,
 	isHomeHost,
 	isLocalPeer,
 	isPublicIpv4,
@@ -352,6 +353,43 @@ describe('homeAddresses', () => {
 			ipUrls: ['http://192.168.1.50:3000'],
 			container: false
 		});
+	});
+});
+
+describe('hubUrls', () => {
+	it('is the one address of a hub on the internet', () => {
+		expect(
+			hubUrls({ env: { ORIGIN: ' https://stream.example.com ' }, interfaces: INTERFACES })
+		).toEqual([{ url: 'https://stream.example.com', note: '' }]);
+		expect(hubUrls({ env: {}, interfaces: INTERFACES })).toEqual([]);
+	});
+
+	it('lists this computer, its home-network IPs and the name on a home network', () => {
+		expect(
+			hubUrls({
+				env: { FINDERELLA_ACCESS: 'home', FINDERELLA_LOCAL_NAME: 'movies', PORT: '8080' },
+				interfaces: INTERFACES
+			}).map((entry) => entry.url)
+		).toEqual(['http://localhost:8080', 'http://192.168.1.50:8080', 'http://movies.local:8080']);
+		// The default name and port, and ORIGIN ignored as the server ignores it there.
+		expect(
+			hubUrls({
+				env: { FINDERELLA_ACCESS: 'home', ORIGIN: 'https://stream.example.com' },
+				interfaces: {}
+			}).map((entry) => entry.url)
+		).toEqual(['http://localhost:9463', 'http://finderella.local:9463']);
+	});
+
+	it('is the one address the server listens on when HOST names one', () => {
+		expect(
+			hubUrls({ env: { FINDERELLA_ACCESS: 'home', HOST: '192.168.1.50' }, interfaces: INTERFACES })
+		).toEqual([{ url: 'http://192.168.1.50:9463', note: '' }]);
+		expect(
+			hubUrls({ env: { FINDERELLA_ACCESS: 'home', HOST: '::1' }, interfaces: INTERFACES })
+		).toEqual([{ url: 'http://[::1]:9463', note: '' }]);
+		expect(
+			hubUrls({ env: { FINDERELLA_ACCESS: 'home', HOST: '0.0.0.0' }, interfaces: {} })[0].url
+		).toBe('http://localhost:9463');
 	});
 });
 

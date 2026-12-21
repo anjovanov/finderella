@@ -1,0 +1,250 @@
+# Runs the hub install scripts (scripts/install-hub.sh / .ps1) against a hub packed here
+# instead of GitHub's release:
+# - on Linux, macOS and Windows: install, first start (the setup page answers), a second run
+#   (nothing to do), an update, uninstall;
+# - on Linux as root, with PostgreSQL: the whole way a new server goes. Setup in the terminal
+#   (driven over the setup page's own requests), the hand-over to a systemd service, an update
+#   that migrates, uninstall.
+# release.yml also runs it (workflow_call) before publishing a release.
+name: Hub install scripts
+
+on:
+  workflow_call:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/install-hub.*'
+      - 'scripts/package-hub.sh'
+      - 'server/**'
+      - 'package-lock.json'
+      - '.github/workflows/hub-install.yml'
+  pull_request:
+    paths:
+      - 'scripts/install-hub.*'
+      - 'scripts/package-hub.sh'
+      - 'server/**'
+      - 'package-lock.json'
+      - '.github/workflows/hub-install.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Pack the hub like a release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Lint the install script
+        run: shellcheck scripts/install-hub.sh
+      - run: npm ci
+      # Route analysis during the build imports the db and auth modules, which refuse to
+      # load without these; nothing connects at build time and nothing is baked in.
+      - name: Build the hub
+        run: npm run build
+        env:
+          DATABASE_URL: postgres://build@localhost/build
+          BETTER_AUTH_SECRET: build-time-placeholder-never-used-at-runtime
+      - run: npm run build --workspace @finderella/storage-gateway
+      - name: Pack
+        run: |
+          mkdir -p release
+          sh scripts/package-hub.sh release/finderella-hub-ci
+          tar -C release -czf release/finderella-hub.tar.gz finderella-hub-ci
+          rm -rf release/finderella-hub-ci
+          cd release
+          sha256sum *.tar.gz > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hub-release
+          path: release/
+          if-no-files-found: error
+          retention-days: 1
+
+  install:
+    name: ${{ matrix.os }}
+    needs: package
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-26, windows-latest]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: hub-release
+          path: ${{ runner.temp }}/release
+      - name: Install script (Linux, macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        env:
+          FINDERELLA_RELEASE_BASE: ${{ runner.temp }}/release
+          FINDERELLA_HOME: ${{ runner.temp }}/hub-home
+          FINDERELLA_BIN_DIR: ${{ runner.temp }}/hub-bin
+          PORT: 19463
+        run: |
+          sh scripts/install-hub.sh --no-service
+          # The first start of a new install serves the setup page.
+          "$FINDERELLA_BIN_DIR/finderella" > "$RUNNER_TEMP/hub.log" 2>&1 &
+          server=$!
+          up=0
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:19463/__setup/status 2>/dev/null | grep -q '"setup":true'; then
+              up=1
+              break
+            fi
+            sleep 1
+          done
+          kill "$server"
+          if [ "$up" != 1 ]; then cat "$RUNNER_TEMP/hub.log"; exit 1; fi
+          # Piped, the way the documented one-liner runs it: nothing to do for the same release.
+          sh -s -- --no-service < scripts/install-hub.sh | tee "$RUNNER_TEMP/again.log"
+          grep -q 'already installed' "$RUNNER_TEMP/again.log"
+          # An update: without its marker the install counts as another release.
+          rm "$FINDERELLA_HOME/app/.release"
+          sh -s -- --no-service < scripts/install-hub.sh
+          test -f "$FINDERELLA_HOME/app/.release"
+          sh scripts/install-hub.sh --uninstall
+          test ! -e "$FINDERELLA_HOME/app"
+          test ! -e "$FINDERELLA_BIN_DIR/finderella"
+      # Windows PowerShell 5.1 (`powershell`), what a stock Windows has; not PowerShell 7.
+      - name: Install script (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        env:
+          FINDERELLA_RELEASE_BASE: ${{ runner.temp }}\release
+          FINDERELLA_HOME: ${{ runner.temp }}\hub-home
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $task = 'Finderella Hub'
+          $hubHome = $env:FINDERELLA_HOME
+          ./scripts/install-hub.ps1 -NoService
+          if ($LASTEXITCODE) { exit 1 }
+          # The first start of a new install serves the setup page.
+          $env:PORT = '19463'
+          Start-Process -FilePath "$hubHome\finderella.cmd" -WindowStyle Hidden
+          $up = $false
+          foreach ($try in 1..30) {
+            try {
+              if ((Invoke-RestMethod -Uri 'http://127.0.0.1:19463/__setup/status' -TimeoutSec 3).setup -eq $true) { $up = $true; break }
+            } catch { }
+            Start-Sleep -Seconds 1
+          }
+          Remove-Item Env:PORT
+          if (-not $up) { throw 'the setup page did not answer' }
+          # An update over the server that still runs (the script stops it): without its
+          # marker the install counts as another release.
+          Remove-Item "$hubHome\app\.release"
+          ./scripts/install-hub.ps1 -NoService
+          if ($LASTEXITCODE) { exit 1 }
+          if (-not (Test-Path "$hubHome\app\.release")) { throw 'the update did not finish' }
+          # A stand-in configuration (no database answers there), so that the next run goes on
+          # to the scheduled task: the server starts without its database and answers.
+          @(
+            "DATABASE_URL='postgres://ci@127.0.0.1:9/ci'",
+            "ORIGIN='https://ci.example'",
+            "BETTER_AUTH_SECRET='ci-stand-in-secret-that-is-long-enough-000'"
+          ) | Set-Content "$hubHome\.env" -Encoding ASCII
+          ./scripts/install-hub.ps1
+          if ($LASTEXITCODE) { exit 1 }
+          if (-not (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue)) { throw 'the scheduled task was not created' }
+          ./scripts/install-hub.ps1 -Uninstall
+          if ($LASTEXITCODE) { exit 1 }
+          if (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue) { throw 'the scheduled task was not removed' }
+          if (Test-Path "$hubHome\app") { throw 'the install folder was not removed' }
+          if (-not (Test-Path "$hubHome\.env")) { throw 'the configuration was not kept' }
+
+  linux-service:
+    name: Linux as root, with PostgreSQL and systemd
+    needs: package
+    runs-on: ubuntu-latest
+    env:
+      FINDERELLA_RELEASE_BASE: ${{ runner.temp }}/release
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: hub-release
+          path: ${{ runner.temp }}/release
+      # The runner image has PostgreSQL installed and stopped. The two commands are the ones
+      # the setup page shows.
+      - name: PostgreSQL
+        run: |
+          sudo systemctl start postgresql.service
+          sudo -u postgres psql -c "CREATE USER finderella WITH PASSWORD 'finderella'"
+          sudo -u postgres createdb -O finderella finderella
+      - name: Install and set up
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/install.log"
+          sudo env "PATH=$PATH" "FINDERELLA_RELEASE_BASE=$FINDERELLA_RELEASE_BASE" \
+            sh scripts/install-hub.sh > "$log" 2>&1 &
+          installer=$!
+          # The setup page's code, from the terminal as a person reads it.
+          for _ in $(seq 1 180); do
+            if grep -q '^  Code ' "$log"; then break; fi
+            sleep 1
+          done
+          code=$(sed -n -E 's/^  Code +([A-Z0-9-]+).*/\1/p' "$log" | head -n 1)
+          if [ -z "$code" ]; then cat "$log"; exit 1; fi
+          post() {
+            curl -fsS -X POST "http://127.0.0.1:9463$1" -H 'content-type: application/json' \
+              -H "x-setup-code: $code" -H 'origin: http://127.0.0.1:9463' -d "$2"
+          }
+          database='"host":"127.0.0.1","port":"5432","database":"finderella","user":"finderella","password":"finderella"'
+          post /__setup/unlock '{}' | grep -q '"ok":true'
+          post /__setup/database "{$database}" | grep -q '"ok":true'
+          post /__setup/finish "{$database,\"access\":\"home\",\"name\":\"finderella-ci\"}" | grep -q '"ok":true'
+          # The script goes on by itself: the service, then where the server is opened.
+          status=0
+          wait "$installer" || status=$?
+          cat "$log"
+          [ "$status" = 0 ]
+          grep -q 'Started as a service' "$log"
+          grep -q 'Open   http://localhost:9463' "$log"
+          systemctl is-active finderella
+          # A new hub sends everyone to its first-run wizard.
+          curl -fsS -o /dev/null http://127.0.0.1:9463/setup
+      - name: Run it again
+        shell: bash
+        run: |
+          before=$(systemctl show finderella -p MainPID --value)
+          sudo env "PATH=$PATH" "FINDERELLA_RELEASE_BASE=$FINDERELLA_RELEASE_BASE" \
+            sh -s -- < scripts/install-hub.sh | tee "$RUNNER_TEMP/again.log"
+          grep -q 'already installed' "$RUNNER_TEMP/again.log"
+          # Nothing new, so the running server was left alone.
+          [ "$before" = "$(systemctl show finderella -p MainPID --value)" ]
+      - name: Update
+        shell: bash
+        run: |
+          # Without its marker the install counts as another release.
+          sudo rm /opt/finderella/app/.release
+          sudo env "PATH=$PATH" "FINDERELLA_RELEASE_BASE=$FINDERELLA_RELEASE_BASE" \
+            sh -s -- < scripts/install-hub.sh | tee "$RUNNER_TEMP/update.log"
+          grep -q 'Updating the database' "$RUNNER_TEMP/update.log"
+          grep -q 'Started as a service' "$RUNNER_TEMP/update.log"
+          systemctl is-active finderella
+          curl -fsS -o /dev/null http://127.0.0.1:9463/setup
+      - name: Uninstall
+        run: |
+          sudo env "PATH=$PATH" sh scripts/install-hub.sh --uninstall
+          if systemctl is-active --quiet finderella; then exit 1; fi
+          test ! -e /etc/systemd/system/finderella.service
+          test ! -e /opt/finderella/app
+          test ! -e /usr/local/bin/finderella
+          # The configuration stays, so that installing again continues with it.
+          sudo test -f /opt/finderella/.env
+      - name: The service's log, when something failed
+        if: failure()
+        run: sudo journalctl -u finderella --no-pager -n 100 || true

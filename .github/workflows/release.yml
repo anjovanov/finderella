@@ -4,7 +4,9 @@
 #
 # One release carries both products, at the same version:
 # - the hub: Docker image ghcr.io/<owner>/<repo>:<version> (linux/amd64 + arm64), the
-#   finderella-hub-<version>.tar.gz tarball (it includes the storage gateway) and
+#   finderella-hub-<version>.tar.gz tarball (it includes the storage gateway), an unversioned
+#   copy so releases/latest/download/finderella-hub.tar.gz always points at the newest, its
+#   installers install-hub.sh (Linux, macOS) and install-hub.ps1 (Windows), and
 #   docker-compose.yml;
 # - the storage gateway: finderella-storage-gateway-<version>.tgz, plus an unversioned copy
 #   so releases/latest/download/finderella-storage-gateway.tgz always points at the newest,
@@ -63,6 +65,11 @@ jobs:
     needs: verify
     uses: ./.github/workflows/gateway-platforms.yml
 
+  hub-install:
+    name: Hub install scripts
+    needs: verify
+    uses: ./.github/workflows/hub-install.yml
+
   packages:
     name: Hub tarball and gateway package
     needs: verify
@@ -90,6 +97,8 @@ jobs:
           sh scripts/package-hub.sh "release-out/finderella-hub-$VERSION"
           tar -C release-out -czf "release-out/finderella-hub-$VERSION.tar.gz" "finderella-hub-$VERSION"
           rm -rf "release-out/finderella-hub-$VERSION"
+          # The name install-hub.sh / .ps1 download when no version is asked for.
+          cp "release-out/finderella-hub-$VERSION.tar.gz" release-out/finderella-hub.tar.gz
       - name: Gateway package
         run: |
           # npm pack takes LICENSE from the package's own folder; the notices are in its `files`.
@@ -108,7 +117,7 @@ jobs:
   docker:
     name: Docker image
     # Pushing is publishing (`latest` moves), so it waits for every test, not just verify.
-    needs: [verify, gateway-platforms]
+    needs: [verify, gateway-platforms, hub-install]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -146,7 +155,7 @@ jobs:
 
   release:
     name: GitHub release
-    needs: [verify, gateway-platforms, packages, docker]
+    needs: [verify, gateway-platforms, hub-install, packages, docker]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -173,4 +182,5 @@ jobs:
             --title "Finderella $VERSION" \
             --notes-file release-out/notes.md \
             release-out/*.tar.gz release-out/*.tgz release-out/SHA256SUMS docker-compose.yml \
-            scripts/install-gateway.sh scripts/install-gateway.ps1
+            scripts/install-gateway.sh scripts/install-gateway.ps1 \
+            scripts/install-hub.sh scripts/install-hub.ps1

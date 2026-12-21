@@ -290,6 +290,30 @@ export function homeAddresses({ name, port, interfaces, requestHost, container =
 }
 
 /**
+ * Where a configured hub is opened, as a terminal lists it once the server runs
+ * (server/ready.js): its one address, or on a home network this computer's own
+ * address, its IPs and the name it announces.
+ * @param {{ env: Record<string, string | undefined>, interfaces: Interfaces }} input
+ * @returns {{ url: string, note: string }[]}
+ */
+export function hubUrls({ env, interfaces }) {
+	const access = accessConfig(env);
+	if (access.mode === 'fixed') return access.origin ? [{ url: access.origin, note: '' }] : [];
+	const port = listenPort(env);
+	const host = (env.HOST ?? '').trim();
+	// Listening on one address only: that is the one that answers.
+	if (host && host !== '0.0.0.0' && host !== '::') {
+		return [{ url: homeUrl(host.includes(':') ? `[${host}]` : host, port), note: '' }];
+	}
+	const { nameUrl, ipUrls } = homeAddresses({ name: access.name, port, interfaces });
+	return [
+		{ url: homeUrl('localhost', port), note: 'on this computer' },
+		...ipUrls.map((url) => ({ url, note: 'from other devices at home' })),
+		...(nameUrl ? [{ url: nameUrl, note: 'by name, where a device can open .local names' }] : [])
+	];
+}
+
+/**
  * Better Auth `baseURL.allowedHosts` entries for the addresses this hub hands
  * out, each with and without a port. Exact hosts only: Better Auth's `*` also
  * matches dots, so a pattern like `192.168.*` would accept `192.168.example.com`.

@@ -71,11 +71,21 @@ try {
 const port = listenPort(process.env);
 const host = process.env.HOST ?? '0.0.0.0';
 
+// The install scripts (scripts/install-hub.*) run setup in the terminal that installs,
+// where its address and code can be read, and then hand over to a service: with this
+// set, the process ends once there is a configuration instead of starting the hub.
+const setupOnly = process.env.FINDERELLA_SETUP_ONLY === '1';
+
 if (missingConfig(process.env).length > 0) {
 	const { runSetup } = await import('./setup/index.js');
 	await runSetup({ port, host, envFile });
-	console.log('finderella: configuration written; starting the hub');
+	console.log(
+		setupOnly
+			? 'finderella: configuration written'
+			: 'finderella: configuration written; starting the hub'
+	);
 }
+if (setupOnly) process.exit(0);
 
 const access = accessConfig(process.env);
 if (access.mode === 'home') {

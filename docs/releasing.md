@@ -8,6 +8,8 @@ same version:
 | `ghcr.io/anjovanov/finderella:X.Y.Z` (also `X.Y` and `latest`) | Hub Docker image, linux/amd64 + arm64. The storage gateway is in it too (compose's `local-gateway` service).                                                       |
 | `docker-compose.yml`                                           | Hub + PostgreSQL, plus the optional local gateway.                                                                                                                 |
 | `finderella-hub-X.Y.Z.tar.gz`                                  | Hub for installs without Docker: the built app, migrations and the prebuilt gateway (`npm ci --omit=dev`, then `npm start`; the first start opens the setup page). |
+| `finderella-hub.tar.gz`                                        | The same file under a fixed name, so `releases/latest/download/finderella-hub.tar.gz` always gets the newest.                                                      |
+| `install-hub.sh`, `install-hub.ps1`                            | The hub installers (Linux/macOS, Windows): download the tarball above, verify it against `SHA256SUMS`, install, run the setup page, keep the server running.       |
 | `finderella-storage-gateway-X.Y.Z.tgz`                         | The storage gateway alone, for devices that hold media (`npm install -g <url>`).                                                                                   |
 | `finderella-storage-gateway.tgz`                               | The same file under a fixed name, so `releases/latest/download/finderella-storage-gateway.tgz` always gets the newest.                                             |
 | `install-gateway.sh`, `install-gateway.ps1`                    | The gateway installers (Linux/macOS, Windows): download the package above, verify it against `SHA256SUMS`, pair, run as a service.                                 |
@@ -39,12 +41,13 @@ Keep the commit subject `Release vX.Y.Z`: the release notes leave such commits o
 The tag starts `.github/workflows/release.yml`:
 
 1. **Version and checks**: tag = both versions, then `npm run check`, `npm run lint`, `npm test`.
-2. **Gateway platforms**: the full `gateway-platforms.yml` matrix (Linux/macOS/Windows, Fedora/Arch containers), including an install/uninstall run of both installer scripts.
-3. **Hub tarball and gateway package**: `scripts/package-hub.sh`, `npm pack`, checksums.
-4. **Docker image**: built for amd64 and arm64 and pushed to GHCR.
-5. **GitHub release**: notes from `scripts/release-notes.sh`, all assets attached.
+2. **Gateway platforms**: the full `gateway-platforms.yml` matrix (Linux/macOS/Windows, Fedora/Arch containers), including an install/uninstall run of both gateway installer scripts.
+3. **Hub install scripts**: `hub-install.yml` packs the hub and runs both hub installers against it (Linux/macOS/Windows), and on Linux a whole install as root: setup, the systemd service, an update, uninstall.
+4. **Hub tarball and gateway package**: `scripts/package-hub.sh`, `npm pack`, checksums.
+5. **Docker image**: built for amd64 and arm64 and pushed to GHCR.
+6. **GitHub release**: notes from `scripts/release-notes.sh`, all assets attached.
 
-The image is pushed only after steps 1 and 2 pass, and the release is created last. If
+The image is pushed only after steps 1 to 3 pass, and the release is created last. If
 a run fails after the image was pushed (in the tarball step, say), fix the problem,
 delete the tag (`git push --delete origin v0.2.0 && git tag -d v0.2.0`) and tag again:
 the re-run pushes the image again over the same tags.

@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-21
+
+**The hub installs with one command** (no schema change, no protocol change).
+
+- `curl -fsSL https://github.com/anjovanov/finderella/releases/latest/download/install-hub.sh | sh` on Linux and macOS, and a PowerShell line for Windows (`install-hub.ps1`), do what the tarball's instructions say: download the newest release, check it against the release's checksums, install its packages, open the setup page and keep the server running. Node.js 22+ and PostgreSQL are still needed first; the script installs neither. Docker, the tarball and a source checkout work as before.
+- The setup page's address and its code are printed in the terminal that runs the script, as with `npm start`. When setup is finished the script turns the server into a service and prints where it is opened: a systemd user service (kept running after logout where the system allows it), a launchd agent on macOS, a scheduled task on Windows. As root on Linux it installs into `/opt/finderella` and sets up a system service, which runs as root, as `npm start` does there. Without systemd on Linux the server runs in the terminal instead.
+- Running the line again updates: the new release is installed beside the running one, the server stops, the database is brought up to date, the new release takes over. If the database update fails, the installed version stays and is started again. A release that is already installed is left alone, and the running server isn't restarted.
+- An install made by the script keeps its configuration outside the release: `.env` beside the `app` folder (`~/.local/share/finderella`, `/opt/finderella`, `%LOCALAPPDATA%\finderella`). `--uninstall` removes the service and the program, and keeps that file and the database.
+- Options: `--version x.y.z`, `--no-service` (install only; prints the command that starts the server), `--uninstall`. The script can't install releases from before it existed: those have no `server/ready.js`.
+- Releases now also carry `finderella-hub.tar.gz` (the hub tarball under a fixed name) and the two scripts.
+- `server/index.js` ends after setup instead of starting the hub when `FINDERELLA_SETUP_ONLY=1` is set; `server/ready.js` waits for the server to answer and prints its addresses. Both are for the scripts.
+- Not covered: tried by hand on Linux only, as a normal user with systemd, against the development database (install, setup, the hand-over to the service, update, a failed database update, uninstall, reinstall). The root install, macOS and Windows have only the new CI workflow (`hub-install.yml`) as their test, and it had not run when this was written; the script wasn't linted with `shellcheck` locally either. On Windows the script was parsed with Windows PowerShell 5.1 and not run.
+
 ## 2026-12-20
 
 **Setup on a server on the internet runs at its domain, over HTTPS** (no schema change).

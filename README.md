@@ -44,7 +44,8 @@ Browser ──HTTPS──►  Hub (SvelteKit + Postgres, on your VPS)
 ## Hub setup (VPS)
 
 Each [release](../../releases) ships the hub as a Docker image and as a tarball, and the
-storage gateway on its own. Pick one of these:
+storage gateway on its own. Pick one of these (the install script and the tarball end up
+with the same server; the script does the tarball's steps for you):
 
 **Docker (recommended).** Download `docker-compose.yml` from the latest release into an
 empty folder, add a `.env` next to it (the variables are listed at the top of the
@@ -54,7 +55,42 @@ file: `ORIGIN`, `BETTER_AUTH_SECRET`, `POSTGRES_PASSWORD`), then:
 docker compose up -d   # hub on :9463 + PostgreSQL; migrations run on start
 ```
 
-**Release tarball** (Node.js 22+, PostgreSQL):
+**Install script** (Linux and macOS; Node.js 22+, PostgreSQL). One line downloads the
+newest release, checks it against the release's checksums, installs its packages and
+starts the setup page described below:
+
+```sh
+curl -fsSL https://github.com/anjovanov/finderella/releases/latest/download/install-hub.sh | sh
+```
+
+The setup page's address and its code are printed in that terminal. When setup is finished,
+the script makes the server a service that starts by itself, and says where to open it.
+
+- **Where it goes.** As your own user: `~/.local/share/finderella`, without sudo, as a
+  systemd user service (Linux) or a launchd agent (macOS). As root on Linux, which is how
+  most rented servers are used: `/opt/finderella`, as a system service. The configuration
+  is the `.env` file in that folder; the release itself is in `app` beside it.
+- **Updating** is the same line again: it installs the newest release beside the running
+  one, stops the server, brings the database up to date and starts the new one. A release
+  that is already installed is left alone, and so is the running server.
+- **Options** go after `sh -s --`, as in `… | sh -s -- --no-service`: `--version x.y.z`
+  installs that release (not one from before the script existed: those have the tarball),
+  `--no-service` only installs and prints the command that starts the server, `--uninstall`
+  removes the service and the program and keeps the configuration and the database.
+- **Logs:** `journalctl --user -u finderella` (as root: `journalctl -u finderella`), on
+  macOS `~/Library/Logs/finderella.log`.
+- Without systemd (some containers, WSL without it) there is nothing to run a service, so
+  the script starts the server in the terminal instead.
+
+On **Windows**, in PowerShell (the server then runs as a scheduled task that starts when
+you log on, installed under `%LOCALAPPDATA%\finderella`; `-Version`, `-NoService` and
+`-Uninstall` are the same options):
+
+```powershell
+& ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://github.com/anjovanov/finderella/releases/latest/download/install-hub.ps1')))
+```
+
+**Release tarball** (Node.js 22+, PostgreSQL), the same by hand:
 
 ```sh
 tar xzf finderella-hub-<version>.tar.gz && cd finderella-hub-<version>
