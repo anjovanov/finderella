@@ -166,8 +166,6 @@ jobs:
     name: Linux as root, with PostgreSQL and systemd
     needs: package
     runs-on: ubuntu-latest
-    env:
-      FINDERELLA_RELEASE_BASE: ${{ runner.temp }}/release
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -188,7 +186,7 @@ jobs:
         shell: bash
         run: |
           log="$RUNNER_TEMP/install.log"
-          sudo env "PATH=$PATH" "FINDERELLA_RELEASE_BASE=$FINDERELLA_RELEASE_BASE" \
+          sudo env "PATH=$PATH" "FINDERELLA_RELEASE_BASE=$RUNNER_TEMP/release" \
             sh scripts/install-hub.sh > "$log" 2>&1 &
           installer=$!
           # The setup page's code, from the terminal as a person reads it.
@@ -220,7 +218,7 @@ jobs:
         shell: bash
         run: |
           before=$(systemctl show finderella -p MainPID --value)
-          sudo env "PATH=$PATH" "FINDERELLA_RELEASE_BASE=$FINDERELLA_RELEASE_BASE" \
+          sudo env "PATH=$PATH" "FINDERELLA_RELEASE_BASE=$RUNNER_TEMP/release" \
             sh -s -- < scripts/install-hub.sh | tee "$RUNNER_TEMP/again.log"
           grep -q 'already installed' "$RUNNER_TEMP/again.log"
           # Nothing new, so the running server was left alone.
@@ -230,7 +228,7 @@ jobs:
         run: |
           # Without its marker the install counts as another release.
           sudo rm /opt/finderella/app/.release
-          sudo env "PATH=$PATH" "FINDERELLA_RELEASE_BASE=$FINDERELLA_RELEASE_BASE" \
+          sudo env "PATH=$PATH" "FINDERELLA_RELEASE_BASE=$RUNNER_TEMP/release" \
             sh -s -- < scripts/install-hub.sh | tee "$RUNNER_TEMP/update.log"
           grep -q 'Updating the database' "$RUNNER_TEMP/update.log"
           grep -q 'Started as a service' "$RUNNER_TEMP/update.log"
